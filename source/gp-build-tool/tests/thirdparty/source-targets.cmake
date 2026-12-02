@@ -358,3 +358,24 @@ gpbt_startTestSection("Thirdparty: wrapping upstream target preserves transitive
 
   gpbt_testResetBuildTool()
 gpbt_endTestSection()
+
+gpbt_startTestSection("Thirdparty: gpThirdpartyDependsOn orders dependencies before dependents")
+  gpbt_startBuildTool()
+  gpStartThirdparty("tp_order_consumer" VERSION "1.0.0")
+    gpThirdpartyDependsOn(tp_order_zlib tp-order-yaml)
+  gpEndThirdparty()
+  gpStartThirdparty("tp_order_zlib" VERSION "1.0.0")
+  gpEndThirdparty()
+  gpStartThirdparty("tp_order_yaml" VERSION "1.0.0")
+    gpThirdpartyDependsOn(tp_order_zlib)
+  gpEndThirdparty()
+
+  gpbt_testGetThirdpartyProperty("tp_order_consumer" _packageDependencies _deps)
+  gpbt_assertEqual("${_deps}" "tp_order_zlib;tp_order_yaml" "Dependency names should be stored as clean snake_case names")
+
+  gpbt_getProperty(GPBT_THIRDPARTY_PACKAGES _registered)
+  gpbt_sortThirdpartyPackages("${_registered}" _sorted)
+  gpbt_assertEqual("${_sorted}" "tp_order_zlib;tp_order_yaml;tp_order_consumer" "Dependencies must precede dependents")
+
+  gpbt_testResetBuildTool()
+gpbt_endTestSection()

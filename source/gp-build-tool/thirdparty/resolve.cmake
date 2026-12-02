@@ -735,6 +735,47 @@ function(gpbt_resolveSourcePackage cleanName packageName outResolved)
   set(${outResolved} TRUE PARENT_SCOPE)
 endfunction()
 
+# Internal: order packages so every gpThirdpartyDependsOn() dependency resolves first.
+# Kahn-style passes (same approach as gpbt_sortTargets); registration order is kept otherwise.
+function(gpbt_sortThirdpartyPackages packages outSorted)
+  set(_unsorted ${packages})
+  set(_sorted "")
+  set(_progress TRUE)
+  while(_unsorted AND _progress)
+    set(_progress FALSE)
+    set(_next "")
+    foreach(_pkg IN LISTS _unsorted)
+      gpbt_pushScope("thirdparty_${_pkg}")
+      gpbt_getScopedProperty(_packageDependencies _deps)
+      gpbt_popScope()
+
+      set(_ready TRUE)
+      foreach(_dep IN LISTS _deps)
+        if(NOT _dep IN_LIST packages)
+          gpbt_log(FATAL "Thirdparty package '${_pkg}' depends on '${_dep}', which is not a registered thirdparty package")
+        endif()
+        if(NOT _dep IN_LIST _sorted)
+          set(_ready FALSE)
+          break()
+        endif()
+      endforeach()
+
+      if(_ready)
+        list(APPEND _sorted "${_pkg}")
+        set(_progress TRUE)
+      else()
+        list(APPEND _next "${_pkg}")
+      endif()
+    endforeach()
+    set(_unsorted ${_next})
+  endwhile()
+
+  if(_unsorted)
+    gpbt_log(FATAL "Circular thirdparty dependency detected between: ${_unsorted}")
+  endif()
+  set(${outSorted} "${_sorted}" PARENT_SCOPE)
+endfunction()
+
 # Public entry point: called by gpbt_endBuildTool() before target configuration.
 # Iterates every registered package and applies SYSTEM → BINARY → SOURCE priority.
 function(gpbt_resolveThirdpartyPackages)
@@ -749,6 +790,8 @@ function(gpbt_resolveThirdpartyPackages)
   if(GPBT_THIRDPARTY_UPDATES_DISCONNECTED)
     set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
   endif()
+
+  gpbt_sortThirdpartyPackages("${_packages}" _packages)
 
   gpbt_logSection("Resolving thirdparty packages")
   list(LENGTH _packages _count)
