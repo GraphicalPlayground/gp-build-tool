@@ -5,6 +5,7 @@
 include_guard(GLOBAL)
 
 include(gp-build-tool/utilities/properties)
+include(gp-build-tool/utilities/strings)
 include(gp-build-tool/utilities/logger)
 
 # @brief Restrict this package to a set of platforms; it is silently skipped on all others.
@@ -41,4 +42,25 @@ function(gpbt_thirdpartyRequiresCompilers)
   endforeach()
 
   gpbt_log(VERBOSE "  Required compilers: ${ARGN}")
+endfunction()
+
+# @brief Declare thirdparty packages that must be resolved before this one.
+# @param[in] ... Names of other thirdparty packages (as passed to gpStartThirdparty).
+# @remarks Needed when an upstream subproject looks for a sibling's target at configure time
+#          (e.g. fastgltf checks `if(TARGET simdjson::simdjson)`). Packages are otherwise
+#          resolved in registration order, which follows the alphabetical directory scan.
+#          If called multiple times, the lists are merged (union).
+function(gpbt_thirdpartyDependsOn)
+  gpbt_checkInThirdpartyDefinition("gpbt_thirdpartyDependsOn")
+
+  if(NOT ARGN)
+    gpbt_log(FATAL "gpThirdpartyDependsOn: at least one package name is required")
+  endif()
+
+  foreach(_dependency IN LISTS ARGN)
+    gpbt_convertCase(snake_case "${_dependency}" _cleanDependency)
+    gpbt_appendScopedProperty(_packageDependencies "${_cleanDependency}")
+  endforeach()
+
+  gpbt_log(VERBOSE "  Depends on: ${ARGN}")
 endfunction()

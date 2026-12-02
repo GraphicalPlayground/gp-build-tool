@@ -343,6 +343,12 @@ macro(gpThirdpartyRequiresCompilers)
   gpbt_thirdpartyRequiresCompilers(${ARGN})
 endmacro()
 
+# @brief Declare thirdparty packages that must be resolved before this one.
+# @param[in] ... Names of other thirdparty packages (as passed to gpStartThirdparty).
+macro(gpThirdpartyDependsOn)
+  gpbt_thirdpartyDependsOn(${ARGN})
+endmacro()
+
 # @brief Pass extra CMake cache variables when building this package from source.
 # @param[in] ... KEY=VALUE pairs forwarded to the subproject's CMake configuration.
 macro(gpThirdpartySetCMakeArgs)

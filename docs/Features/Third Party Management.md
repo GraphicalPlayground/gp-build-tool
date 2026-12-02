@@ -293,6 +293,19 @@ This means it is safe to reference `gp::thirdparty::d3d12` unconditionally in a 
 If a target named `gp::thirdparty::d3d12` does not exist on a given platform because the package was skipped, any `gpAddDependency()` reference to it in a module that does get configured on that platform will cause a CMake error. Use `if(WIN32)` guards in your module's `CMakeLists.txt` when a dependency is strictly platform-specific.
 :::
 
+## Ordering between packages
+
+Packages resolve in registration order, which follows the alphabetical directory scan. When an upstream subproject looks for a sibling's target while it configures (for example, fastgltf checks `if(TARGET simdjson::simdjson)`), declare that dependency so the sibling resolves first:
+
+```cmake
+gpStartThirdparty("fastgltf" VERSION "1.0.2")
+  gpThirdpartyDependsOn(simdjson simdutf)
+  # ...
+gpEndThirdparty()
+```
+
+Configuration stops with an error if a name is not a registered package or if the dependencies form a cycle. A dependency must be enabled on every platform its dependent supports.
+
 ## Consuming a thirdparty package
 
 Once resolved, every thirdparty package is exposed through a consistent GPBT-managed alias:
