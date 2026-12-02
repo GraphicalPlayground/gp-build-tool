@@ -356,27 +356,63 @@ function(gpbt_createTargetFromBinaryLayout cleanName extractedDir)
       set(_runtimeDest "${_runtimeDestBase}")
     endif()
 
+    # Helper: appends copy_if_different for a runtime shared library, plus an extra SONAME-named copy on ELF/Linux
+    # when the library's DT_SONAME differs from its filename (e.g., DXC's libdxil.so has SONAME libdxildll.so).
+    if(UNIX AND NOT APPLE)
+      find_program(_gpbt_readelf NAMES readelf llvm-readelf)
+    endif()
+
+    macro(_gpbt_stageSingleRuntimeLib _rtLib _cfgExpr)
+      set(_soname "")
+      if(UNIX AND NOT APPLE AND _gpbt_readelf)
+        execute_process(
+          COMMAND "${_gpbt_readelf}" -d "${_rtLib}"
+          OUTPUT_VARIABLE _readelfOut
+          ERROR_QUIET
+          RESULT_VARIABLE _readelfRes
+        )
+        if(_readelfRes EQUAL 0 AND _readelfOut MATCHES "\\(SONAME\\)[^\n]*\\[([^]\r\n]+)\\]")
+          set(_soname "${CMAKE_MATCH_1}")
+        endif()
+      endif()
+
+      get_filename_component(_rtFileName "${_rtLib}" NAME)
+      if(_cfgExpr)
+        list(APPEND _stageCommands
+          COMMAND "$<${_cfgExpr}:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}>"
+        )
+        if(_soname AND NOT _soname STREQUAL _rtFileName)
+          list(APPEND _stageCommands
+            COMMAND "$<${_cfgExpr}:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}/${_soname}>"
+          )
+        endif()
+      else()
+        list(APPEND _stageCommands
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rtLib}" "${_runtimeDest}"
+        )
+        if(_soname AND NOT _soname STREQUAL _rtFileName)
+          list(APPEND _stageCommands
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rtLib}" "${_runtimeDest}/${_soname}"
+          )
+        endif()
+      endif()
+    endmacro()
+
     set(_stageCommands "")
     if(_runtimeDebug OR _runtimeRelease)
       foreach(_rtLib IN LISTS _runtimeDebug)
-        list(APPEND _stageCommands
-          COMMAND "$<$<CONFIG:Debug>:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}>"
-        )
+        _gpbt_stageSingleRuntimeLib("${_rtLib}" "$<CONFIG:Debug>")
       endforeach()
       set(_nonDebugLibs ${_runtimeRelease})
       if(NOT _nonDebugLibs)
         set(_nonDebugLibs ${_runtimeGeneric})
       endif()
       foreach(_rtLib IN LISTS _nonDebugLibs)
-        list(APPEND _stageCommands
-          COMMAND "$<$<NOT:$<CONFIG:Debug>>:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}>"
-        )
+        _gpbt_stageSingleRuntimeLib("${_rtLib}" "$<NOT:$<CONFIG:Debug>>")
       endforeach()
     else()
       foreach(_rtLib IN LISTS _runtimeGeneric)
-        list(APPEND _stageCommands
-          COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rtLib}" "${_runtimeDest}"
-        )
+        _gpbt_stageSingleRuntimeLib("${_rtLib}" "")
       endforeach()
     endif()
 
