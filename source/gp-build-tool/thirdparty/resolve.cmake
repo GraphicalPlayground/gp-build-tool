@@ -315,6 +315,83 @@ function(gpbt_createTargetFromBinaryLayout cleanName extractedDir)
     target_link_libraries(gp_thirdparty_${cleanName} INTERFACE ${_genericLibs})
   endif()
 
+  # Stage runtime shared libraries into the project's output directory (binaries/bin on Windows, binaries/lib on Unix)
+  # so both local runs and isolated CI test runners resolve thirdparty shared libraries without relying on system PATH.
+  set(_runtimeDebug "")
+  set(_runtimeRelease "")
+  set(_runtimeGeneric "")
+  if(WIN32)
+    set(_runtimePatterns "*.dll")
+    set(_runtimeDestBase "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+  elseif(APPLE)
+    set(_runtimePatterns "*.dylib" "*.dylib.*")
+    set(_runtimeDestBase "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+  else()
+    set(_runtimePatterns "*.so" "*.so.*")
+    set(_runtimeDestBase "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+  endif()
+
+  if(_runtimeDestBase)
+    foreach(_dirKind IN ITEMS "bin" "lib")
+      foreach(_pat IN LISTS _runtimePatterns)
+        file(GLOB _found "${extractedDir}/${_dirKind}/debug/${_pat}")
+        list(APPEND _runtimeDebug ${_found})
+
+        file(GLOB _found "${extractedDir}/${_dirKind}/release/${_pat}")
+        list(APPEND _runtimeRelease ${_found})
+
+        file(GLOB _found "${extractedDir}/${_dirKind}/${_pat}")
+        list(APPEND _runtimeGeneric ${_found})
+      endforeach()
+    endforeach()
+
+    list(REMOVE_DUPLICATES _runtimeDebug)
+    list(REMOVE_DUPLICATES _runtimeRelease)
+    list(REMOVE_DUPLICATES _runtimeGeneric)
+
+    get_property(_isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(_isMultiConfig)
+      set(_runtimeDest "${_runtimeDestBase}/$<CONFIG>")
+    else()
+      set(_runtimeDest "${_runtimeDestBase}")
+    endif()
+
+    set(_stageCommands "")
+    if(_runtimeDebug OR _runtimeRelease)
+      foreach(_rtLib IN LISTS _runtimeDebug)
+        list(APPEND _stageCommands
+          COMMAND "$<$<CONFIG:Debug>:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}>"
+        )
+      endforeach()
+      set(_nonDebugLibs ${_runtimeRelease})
+      if(NOT _nonDebugLibs)
+        set(_nonDebugLibs ${_runtimeGeneric})
+      endif()
+      foreach(_rtLib IN LISTS _nonDebugLibs)
+        list(APPEND _stageCommands
+          COMMAND "$<$<NOT:$<CONFIG:Debug>>:${CMAKE_COMMAND};-E;copy_if_different;${_rtLib};${_runtimeDest}>"
+        )
+      endforeach()
+    else()
+      foreach(_rtLib IN LISTS _runtimeGeneric)
+        list(APPEND _stageCommands
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_rtLib}" "${_runtimeDest}"
+        )
+      endforeach()
+    endif()
+
+    if(_stageCommands)
+      add_custom_target(gp_thirdparty_${cleanName}_stage_runtime ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_runtimeDest}"
+        ${_stageCommands}
+        COMMAND_EXPAND_LISTS
+        COMMENT "Staging runtime libraries for thirdparty '${cleanName}'"
+      )
+      set_target_properties(gp_thirdparty_${cleanName}_stage_runtime PROPERTIES FOLDER "thirdparty")
+      add_dependencies(gp_thirdparty_${cleanName} gp_thirdparty_${cleanName}_stage_runtime)
+    endif()
+  endif()
+
   add_library(gp::thirdparty::${cleanName} ALIAS gp_thirdparty_${cleanName})
 endfunction()
 
@@ -336,12 +413,13 @@ function(gpbt_resolveSystemPackage cleanName packageName outResolved)
       if(NOT _findTarget)
         set(_findTarget "${_findName}::${_findName}")
       endif()
-      add_library(gp_thirdparty_${cleanName} INTERFACE)
-      if(TARGET "${_findTarget}")
-        target_link_libraries(gp_thirdparty_${cleanName} INTERFACE "${_findTarget}")
-      else()
-        gpbt_log(WARNING "Thirdparty '${packageName}': find_package(${_findName}) succeeded but target '${_findTarget}' was not created, package may not link correctly")
+      if(NOT TARGET "${_findTarget}")
+        gpbt_log(VERBOSE "  [SYSTEM/find_package] ${packageName}: find_package(${_findName}) succeeded but target '${_findTarget}' does not exist, trying fallback")
+        set(${outResolved} FALSE PARENT_SCOPE)
+        return()
       endif()
+      add_library(gp_thirdparty_${cleanName} INTERFACE)
+      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE "${_findTarget}")
       gpbt_applyThirdpartyTargetUsageRequirements("gp_thirdparty_${cleanName}" "${cleanName}" "${packageName}" "" TRUE)
       add_library(gp::thirdparty::${cleanName} ALIAS gp_thirdparty_${cleanName})
       gpbt_log(SUCCESS "  [SYSTEM/find_package] ${packageName}, using ${_findTarget}")
