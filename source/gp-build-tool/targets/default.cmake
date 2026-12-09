@@ -180,6 +180,7 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetEnableTests FALSE
     _targetTestFramework ""
     _targetTestsWhitebox FALSE
+    _targetTestDependencies ""
     _targetEnableBenchmarks FALSE
     _targetEnableExamples FALSE
     _targetEnableISPC FALSE

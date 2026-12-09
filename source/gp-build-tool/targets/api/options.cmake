@@ -61,14 +61,17 @@ endfunction()
 #   If omitted the global GPBT_TEST_FRAMEWORK is used.
 # @param[in] WHITEBOX (optional) Give the test executable the module's INTERNAL and PRIVATE include
 #   directories, dependencies and compile definitions, in addition to its PUBLIC interface.
+# @param[in] DEPENDENCIES (optional) Modules or targets linked into the test executable only, never into the module
+#   itself. Use it for developer-only tooling a runtime module must not link.
 # @remarks Sources are auto-discovered from tests/ next to the target's CMakeLists.txt.
 function(gpbt_enableTests)
   gpbt_checkInTargetDefinition("gpbt_enableTests")
   gpbt_runOnlyDuringPhase("REGISTRATION")
 
-  cmake_parse_arguments(_ET "WHITEBOX" "FRAMEWORK" "" ${ARGN})
+  cmake_parse_arguments(_ET "WHITEBOX" "FRAMEWORK" "DEPENDENCIES" ${ARGN})
 
   gpbt_setScopedProperty(_targetEnableTests TRUE)
+  gpbt_setScopedProperty(_targetTestDependencies "${_ET_DEPENDENCIES}")
   if(_ET_WHITEBOX)
     gpbt_setScopedProperty(_targetTestsWhitebox TRUE)
   else()

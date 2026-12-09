@@ -20,6 +20,7 @@ function(gpbt_generateTestTarget cleanName)
   gpbt_getScopedProperty(_targetCustomFolder _folder)
   gpbt_getScopedProperty(_targetTestFramework _perTargetFW)
   gpbt_getScopedProperty(_targetTestsWhitebox _whitebox)
+  gpbt_getScopedProperty(_targetTestDependencies _testDeps)
   gpbt_getScopedProperty(_targetPrivateIncludeDirectories _privIncludes)
   gpbt_getScopedProperty(_targetInternalIncludeDirectories _intIncludes)
   gpbt_getScopedProperty(_targetPrivateDependencies _privDeps)
@@ -108,6 +109,12 @@ function(gpbt_generateTestTarget cleanName)
       target_compile_definitions(${_testExportName} PRIVATE ${_wbDefs})
     endif()
     gpbt_log(VERBOSE "Testing: whitebox access enabled for '${_testExportName}'")
+  endif()
+
+  # Test-only dependencies: linked into the test executable, never into the module.
+  if(_testDeps)
+    gpbt_resolveDependencyList(_testDeps _testResolvedDeps)
+    target_link_libraries(${_testExportName} PRIVATE ${_testResolvedDeps})
   endif()
 
   # Link against the resolved framework target.
