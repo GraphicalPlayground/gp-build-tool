@@ -79,6 +79,9 @@ function(gpbt_enableTests)
   gpbt_runOnlyDuringPhase("REGISTRATION")
 
   cmake_parse_arguments(_ET "WHITEBOX" "FRAMEWORK" "DEPENDENCIES" ${ARGN})
+  if(_ET_UNPARSED_ARGUMENTS)
+    gpbt_log(FATAL "gpEnableTests: unknown arguments '${_ET_UNPARSED_ARGUMENTS}'")
+  endif()
 
   gpbt_setScopedProperty(_targetEnableTests TRUE)
   gpbt_setScopedProperty(_targetTestDependencies "${_ET_DEPENDENCIES}")

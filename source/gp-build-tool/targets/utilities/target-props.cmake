@@ -69,6 +69,29 @@ macro(gpbt_getAllScopedTargetProperty)
   gpbt_getScopedProperty(_targetExecutableHasGui targetExecutableHasGui)
 endmacro()
 
+# @brief Get the clean name of a dependency when it is a registered target.
+# @param[in] dependency The dependency as written in gpAddDependency() (e.g. "rhi/base").
+# @param[out] outCleanName Its clean name (e.g. "rhi_base"), or an empty string when it is not a registered target.
+function(gpbt_getRegisteredDependency dependency outCleanName)
+  string(REGEX REPLACE "[^a-zA-Z0-9_]+" "_" cleanDependency "${dependency}")
+  string(TOLOWER "${cleanDependency}" cleanDependency)
+  gpbt_getProperty(GPBT_TARGETS registeredTargets)
+  if(NOT cleanDependency IN_LIST registeredTargets)
+    set(cleanDependency "")
+  endif()
+  set(${outCleanName} "${cleanDependency}" PARENT_SCOPE)
+endfunction()
+
+# @brief Get the extra file(GLOB) arguments that keep a source list up to date.
+# @param[out] outArgs CONFIGURE_DEPENDS, or an empty string when GPBT_CONFIGURE_DEPENDS is off.
+function(gpbt_getGlobArguments outArgs)
+  if(GPBT_CONFIGURE_DEPENDS)
+    set(${outArgs} CONFIGURE_DEPENDS PARENT_SCOPE)
+  else()
+    set(${outArgs} "" PARENT_SCOPE)
+  endif()
+endfunction()
+
 # @brief Resolve a list of dependencies, including transitive dependencies, and store the result in an output variable.
 # @param[in] inList The input list of dependencies to resolve (e.g., "${targetPublicDependencies}").
 # @param[out] outList The output variable to store the resolved list of dependencies (e.g., "resolvedPublicDependencies").

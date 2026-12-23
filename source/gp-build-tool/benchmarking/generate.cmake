@@ -84,6 +84,7 @@ function(gpbt_generateBenchmarkTarget cleanName)
   # Linked before the framework, so that a dependency can supply its own main().
   gpbt_resolveDependencyList(_benchmarkDeps _resolvedBenchmarkDeps)
   target_link_libraries(${_exportName} PRIVATE ${_resolvedBenchmarkDeps})
+  gpbt_attachRuntimeDependencies(${_exportName} "${cleanName}" ${_benchmarkDeps})
 
   if(_framework STREQUAL "GOOGLEBENCHMARK")
     target_link_libraries(${_exportName} PRIVATE gp_thirdparty_googlebenchmark)

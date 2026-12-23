@@ -6,99 +6,98 @@ include_guard(GLOBAL)
 
 include(gp-build-tool/utilities/properties)
 include(gp-build-tool/utilities/logger)
+include(gp-build-tool/targets/utilities/target-props)
 
-# @brief Internal function to perform a topological sort of the registered targets based on their dependencies. This is used to determine the correct build order of the targets.
-#        It uses Kahn's algorithm (iterative BFS): a node is promoted to the sorted list only once all its registered dependencies are already sorted. Targets remaining after the loop indicate a cycle.
+# @brief Sort the registered targets so that each one comes after the targets it links.
+#        It uses Kahn's algorithm (iterative BFS): a node is promoted to the sorted list only once all its registered
+#        dependencies are already sorted. Targets remaining after the loop indicate a cycle.
 # @param[out] outSortedList The output variable where the sorted list of targets will be stored.
+# @remarks DYNAMIC dependencies are loaded at runtime, so they may point back at their host: they are honored when
+#          possible and ignored when they are all that blocks the sort.
 function(gpbt_sortTargets outSortedList)
-  # Retrieve the master list of all registered targets
-  gpbt_getProperty(GPBT_TARGETS registeredTargets)
-
-  # Clean the target names to ensure they are valid CMake variable names.
-  set(cleanRegisteredTargets "")
-  foreach(target IN LISTS registeredTargets)
-    string(REGEX REPLACE "[^a-zA-Z0-9_]+" "_" cleanTargetName "${target}")
-    string(TOLOWER "${cleanTargetName}" cleanTargetName)
-    list(APPEND cleanRegisteredTargets "${cleanTargetName}")
-  endforeach()
-
-  # unsorted starts with all targets. sorted starts empty.
-  set(unsorted ${cleanRegisteredTargets})
+  gpbt_getProperty(GPBT_TARGETS unsorted)
   set(sorted "")
-
-  # Log the initial state for debugging purposes
   gpbt_log(VERBOSE "Initial unsorted list: ${unsorted}")
 
-  # Loop as long as we have unsorted targets AND we are making progress
-  set(progressMade TRUE)
-  while(unsorted AND progressMade)
+  # Clean names of the registered dependencies. Libraries that are not GP targets do not take part in the sort.
+  foreach(target IN LISTS unsorted)
+    gpbt_pushScope("${target}")
+    gpbt_getScopedProperty(_targetPublicDependencies publicDependencies)
+    gpbt_getScopedProperty(_targetInternalDependencies internalDependencies)
+    gpbt_getScopedProperty(_targetPrivateDependencies privateDependencies)
+    gpbt_getScopedProperty(_targetDynamicDependencies dynamicDependencies)
+    gpbt_popScope()
+
+    set(linked_${target} "")
+    foreach(dependency IN LISTS publicDependencies internalDependencies privateDependencies)
+      gpbt_getRegisteredDependency("${dependency}" cleanDependency)
+      list(APPEND linked_${target} ${cleanDependency})
+    endforeach()
+    set(dynamic_${target} "")
+    foreach(dependency IN LISTS dynamicDependencies)
+      gpbt_getRegisteredDependency("${dependency}" cleanDependency)
+      list(APPEND dynamic_${target} ${cleanDependency})
+    endforeach()
+  endforeach()
+
+  set(honorDynamic TRUE)
+  while(unsorted)
     set(progressMade FALSE)
     set(nextUnsorted "")
 
     foreach(target IN LISTS unsorted)
-      # Fetch the combined dependencies for the current target
-      gpbt_pushScope("${target}")
-      gpbt_getScopedProperty(_targetPublicDependencies publicDependencies)
-      gpbt_getScopedProperty(_targetInternalDependencies internalDependencies)
-      gpbt_getScopedProperty(_targetPrivateDependencies privateDependencies)
-      gpbt_getScopedProperty(_targetDynamicDependencies dynamicDependencies)
-      gpbt_popScope()
+      set(blockers ${linked_${target}})
+      if(honorDynamic)
+        list(APPEND blockers ${dynamic_${target}})
+      endif()
+      if(sorted)
+        list(REMOVE_ITEM blockers ${sorted})
+      endif()
 
-      set(allDependencies ${publicDependencies} ${internalDependencies} ${privateDependencies} ${dynamicDependencies})
-
-      # Check if all of this target's dependencies are already in the sorted list
-      set(allDependenciesMet TRUE)
-      foreach(dependency IN LISTS allDependencies)
-        # We ONLY care about resolving dependencies that are registered GP targets.
-        # (This prevents the script from freezing if a target depends on an external OS library).
-        if(dependency IN_LIST cleanRegisteredTargets)
-          if(NOT dependency IN_LIST sorted)
-            set(allDependenciesMet FALSE)
-            break() # Stop checking, we already know we can't sort this target yet
-          endif()
-        endif()
-      endforeach()
-
-      if(allDependenciesMet)
-        # Success! All internal dependencies are met. Add to the sorted list.
-        list(APPEND sorted ${target})
-        set(progressMade TRUE) # We successfully processed at least one target
-      else()
-        # Not ready yet. Push it to the next pass.
+      if(blockers)
         list(APPEND nextUnsorted ${target})
+      else()
+        list(APPEND sorted ${target})
+        set(progressMade TRUE)
+        # One target is enough to unblock a runtime cycle.
+        set(honorDynamic TRUE)
       endif()
     endforeach()
 
-    # Update the unsorted list for the next iteration of the while loop
     set(unsorted ${nextUnsorted})
+    if(NOT progressMade)
+      if(NOT honorDynamic)
+        gpbt_log(FATAL "Circular dependency detected! The following targets form an infinite dependency loop and cannot be ordered: ${unsorted}")
+        break()
+      endif()
+      set(honorDynamic FALSE)
+    endif()
   endwhile()
 
-  # Dependency validation: distinguish unresolved deps from true circular deps.
-  # An unresolved dep is one that was never registered at all (typo, missing module).
-  # A circular dep means every remaining target has at least one dep still in unsorted.
-  if(unsorted)
-    foreach(target IN LISTS unsorted)
-      gpbt_pushScope("${target}")
-      gpbt_getScopedProperty(_targetPublicDependencies publicDependencies)
-      gpbt_getScopedProperty(_targetInternalDependencies internalDependencies)
-      gpbt_getScopedProperty(_targetPrivateDependencies privateDependencies)
-      gpbt_getScopedProperty(_targetDynamicDependencies dynamicDependencies)
-      gpbt_popScope()
+  gpbt_log(VERBOSE "Final sorted list: ${sorted}")
+  set(${outSortedList} "${sorted}" PARENT_SCOPE)
+endfunction()
 
-      set(allDependencies ${publicDependencies} ${internalDependencies} ${privateDependencies} ${dynamicDependencies})
-
-      foreach(dependency IN LISTS allDependencies)
-        if(NOT dependency IN_LIST cleanRegisteredTargets AND NOT dependency IN_LIST sorted)
-          gpbt_log(WARNING "Target '${target}' depends on '${dependency}' which is not a registered GP target. Check for typos or a missing add_subdirectory().")
+# @brief Warn about every dependency that is neither a registered target nor recognizable as an external library.
+# @remarks CMake would silently pass such a name to the linker, which hides typos until link time.
+#          Must run after thirdparty resolution, once the targets of the packages exist.
+function(gpbt_checkUnknownDependencies)
+  gpbt_getProperty(GPBT_TARGETS registeredTargets)
+  foreach(target IN LISTS registeredTargets)
+    gpbt_pushScope("${target}")
+    gpbt_getScopedProperty(_targetName targetName)
+    foreach(visibility IN ITEMS Public Internal Private Dynamic)
+      gpbt_getScopedProperty(_target${visibility}Dependencies dependencies)
+      foreach(dependency IN LISTS dependencies)
+        gpbt_getRegisteredDependency("${dependency}" cleanDependency)
+        # CMake itself reports a missing target when the name contains "::".
+        if(cleanDependency OR TARGET "${dependency}" OR IS_ABSOLUTE "${dependency}"
+           OR "${dependency}" MATCHES "::|\\$<|^-|\\.(lib|a|so|dylib|tbd|framework)$")
+          continue()
         endif()
+        gpbt_log(WARNING "Target '${targetName}' depends on '${dependency}', which is not a registered target. Check for a typo or a missing module. For a system library, use a thirdparty package or its full file name.")
       endforeach()
     endforeach()
-    gpbt_log(FATAL "Circular dependency detected! The following targets form an infinite dependency loop and cannot be ordered: ${unsorted}")
-  endif()
-
-  # Log the final sorted order for debugging purposes
-  gpbt_log(VERBOSE "Final sorted list: ${sorted}")
-
-  # Return the sorted list to the caller's scope
-  set(${outSortedList} "${sorted}" PARENT_SCOPE)
+    gpbt_popScope()
+  endforeach()
 endfunction()

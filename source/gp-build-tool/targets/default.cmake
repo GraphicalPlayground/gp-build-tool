@@ -110,9 +110,6 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
   # Use the pre-computed clean name passed by gpbt_startTarget (avoids recomputing).
   set(cleanTargetName "${inCleanTargetName}")
 
-  # Generate the alias name
-  string(REPLACE "_" "::" defaultAliasName "${cleanTargetName}")
-
   # Generate the output name
   gpbt_convertCase("kebab-case" "${cleanTargetName}" targetOutputName)
 
@@ -145,7 +142,7 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetType "${inTargetType}"
     _targetOutputName "gp-${targetOutputName}"
     _targetExportName "gp_${cleanTargetName}"
-    _targetAliases "gp::${defaultAliasName}"
+    _targetAliases "gp::${cleanTargetName}"
     _targetLocation "${inTargetLocation}"
     _targetCustomFolder ""
 

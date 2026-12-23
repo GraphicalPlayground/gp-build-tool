@@ -117,6 +117,8 @@ function(gpbt_generateTestTarget cleanName)
     target_link_libraries(${_testExportName} PRIVATE ${_testResolvedDeps})
   endif()
 
+  gpbt_attachRuntimeDependencies(${_testExportName} "${cleanName}" ${_testDeps})
+
   # Link against the resolved framework target.
   if(_framework STREQUAL "GOOGLETEST")
     target_link_libraries(${_testExportName} PRIVATE gp_thirdparty_googletest)
@@ -126,6 +128,20 @@ function(gpbt_generateTestTarget cleanName)
     target_link_libraries(${_testExportName} PRIVATE "${GPBT_TEST_FRAMEWORK_CUSTOM_TARGET}")
   endif()
 
+  # CTest runs a binary per target: `ctest -L <name>` selects a module in both modes below.
+  # Discovery starts one process per test case, which adds up on large suites.
+  if(GPBT_TEST_DISCOVERY AND _framework STREQUAL "GOOGLETEST")
+    include(GoogleTest)
+    gtest_discover_tests(${_testExportName}
+      TEST_PREFIX "${_testExportName}."
+      WORKING_DIRECTORY "$<TARGET_FILE_DIR:${_testExportName}>"
+      DISCOVERY_MODE PRE_TEST
+      PROPERTIES TIMEOUT "${GPBT_TEST_TIMEOUT}" LABELS "${_testExportName}"
+    )
+    gpbt_log(SUCCESS "Created test target '${_testExportName}' [${_framework}, discovery] for '${cleanName}'")
+    return()
+  endif()
+
   # Run the test from the directory that contains the executable.
   # On Windows, the OS resolves DLLs from the executable's directory before consulting PATH,
   # so this ensures the module-under-test's DLL is found without any manual PATH setup.
@@ -133,6 +149,10 @@ function(gpbt_generateTestTarget cleanName)
     NAME             "${_testExportName}"
     COMMAND          ${_testExportName}
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:${_testExportName}>"
+  )
+  set_tests_properties("${_testExportName}" PROPERTIES
+    TIMEOUT "${GPBT_TEST_TIMEOUT}"
+    LABELS  "${_testExportName}"
   )
 
   gpbt_log(SUCCESS "Created test target '${_testExportName}' [${_framework}] for '${cleanName}'")

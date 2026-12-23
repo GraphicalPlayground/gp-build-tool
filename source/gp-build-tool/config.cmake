@@ -82,6 +82,9 @@ endif()
 set_property(CACHE GPBT_TEST_FRAMEWORK PROPERTY STRINGS NONE GOOGLETEST CATCH2 CUSTOM)
 set(GPBT_TEST_FRAMEWORK_CUSTOM_TARGET "" CACHE STRING "CMake target to link test executables against when GPBT_TEST_FRAMEWORK=CUSTOM")
 
+set(GPBT_TEST_TIMEOUT 600 CACHE STRING "Seconds before CTest stops a test and reports it as failed")
+option(GPBT_TEST_DISCOVERY "Register each GoogleTest case as its own CTest test instead of one per target" FALSE)
+
 # Benchmark framework integration
 # NONE            - gpEnableBenchmarks() generates nothing; no framework is fetched.
 # GOOGLEBENCHMARK - Google Benchmark 1.10.0 is fetched via the thirdparty system.

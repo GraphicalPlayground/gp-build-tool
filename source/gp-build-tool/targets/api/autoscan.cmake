@@ -40,6 +40,7 @@ function(gpbt_autoScanTargets)
     gpbt_log(BULLET "${dir}")
   endforeach()
 
+  gpbt_getGlobArguments(globArguments)
   while(queue)
     list(POP_FRONT queue currentDir)
 
@@ -52,8 +53,13 @@ function(gpbt_autoScanTargets)
     endif()
     list(APPEND visitedDirectories "${currentDir}")
 
-    # Scan the directory contents
-    file(GLOB entries RELATIVE "${currentDir}" "${currentDir}/*")
+    # The build directory changes during every build: watching it would reconfigure forever.
+    if(currentDir STREQUAL CMAKE_BINARY_DIR)
+      continue()
+    endif()
+
+    # Scan the directory contents. A module added later triggers a reconfigure.
+    file(GLOB entries ${globArguments} RELATIVE "${currentDir}" "${currentDir}/*")
 
     foreach(entry IN LISTS entries)
       set(fullPath "${currentDir}/${entry}")
