@@ -26,7 +26,9 @@ option(GPBT_LOG_BANNER_ENABLED "Set to true to enable log banner" TRUE)
 option(GPBT_DUMP_TARGETS_PROPERTIES "Set to true to dump target properties after configuration" FALSE)
 
 # Building options
-option(GPBT_IS_MONOLITHIC "Set to true to build all targets in a single monolithic library" FALSE)
+option(GPBT_IS_MONOLITHIC "Set to true to link every module statically into each executable" FALSE)
+option(GPBT_WINDOWS_EXPORT_ALL_SYMBOLS "Export every symbol of shared modules on Windows, not only the ones marked with an API macro" ON)
+option(GPBT_ENABLE_AVX2 "Compile every target, thirdparty included, for x64 CPUs with AVX2 and FMA" FALSE)
 
 # Source discovery: set to FALSE in CI environments where filesystem polling is expensive.
 option(GPBT_CONFIGURE_DEPENDS "Rerun CMake configure when globbed source files change" TRUE)

@@ -11,9 +11,11 @@ include(gp-build-tool/linkers/default)
 # Applies to: MSVC toolchain on Windows (link.exe invoked by cl.exe).
 #
 # Flag contract
-#   /LTCG                  – Link-Time Code Generation; required to pair with /GL in msvc.cmake (Shipping)
-#   /OPT:REF               – Remove unreferenced functions and data (Shipping; requires /Gy in compile step)
-#   /OPT:ICF               – Identical COMDAT folding: merge duplicate function bodies (Shipping)
+#   /DEBUG                 – Write the PDB that profilers read (Profile). It turns /OPT:REF and /OPT:ICF off
+#                            unless they are given explicitly.
+#   /LTCG                  – Link-Time Code Generation; required to pair with /GL in msvc.cmake (Profile, Shipping)
+#   /OPT:REF               – Remove unreferenced functions and data (Profile, Shipping; requires /Gy in compile step)
+#   /OPT:ICF               – Identical COMDAT folding: merge duplicate function bodies (Profile, Shipping)
 #
 # Note: /LTCG must pair with /GL (Whole-Program Optimization) set in msvc.cmake.
 #       The LTO coupling here uses _targetLTOFlag but MSVC uses a different mechanism
@@ -22,9 +24,11 @@ function(gpbt_applyLinkerFlags)
   gpbt_checkInTargetDefinition("gpbt_applyLinkerFlags")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
 
+  gpbt_getLTOConfigs(ltoConfigs)
   gpbt_appendScopedProperty(_targetPrivateLinkOptions
-    "$<$<CONFIG:Shipping>:/LTCG>"
-    "$<$<CONFIG:Shipping>:/OPT:REF>"
-    "$<$<CONFIG:Shipping>:/OPT:ICF>"
+    "$<$<CONFIG:Profile>:/DEBUG>"
+    "$<$<AND:$<CONFIG:${ltoConfigs}>,$<CXX_COMPILER_ID:MSVC>>:/LTCG>"
+    "$<$<CONFIG:Profile,Shipping>:/OPT:REF>"
+    "$<$<CONFIG:Profile,Shipping>:/OPT:ICF>"
   )
 endfunction()

@@ -24,6 +24,8 @@ function(gpbt_startBuildTool)
   gpbt_setProperty(GPBT_CURRENT_PHASE "REGISTRATION")
   gpbt_logSection("Starting REGISTRATION phase")
 
+  gpbt_applyGlobalFlags()
+
   # Specifically add libc++ as compile and link option for Clang on non-Apple platforms.
   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND UNIX AND NOT APPLE)
     if (GPBT_USE_LIBCXX)

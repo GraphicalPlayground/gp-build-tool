@@ -15,11 +15,11 @@ include(gp-build-tool/compilers/default)
 #   /MP /EHsc /GS /Gy /GF  – universal code-gen baseline
 #   /Zc:*                  – conformance fixes required for C++23
 #   /MDd /MD               – dynamic CRT (swap to /MTd /MT for static linking)
-#   /GL + /Gw              – Shipping: WPO (requires /LTCG in the linker step)
+#   /GL + /Gw              – Profile, Shipping: WPO (requires /LTCG in the linker step)
 #
 # Linker pairing
-#   Debug/Development/Profile : nothing extra required
-#   Shipping                  : /LTCG /OPT:REF /OPT:ICF
+#   Debug/Development : nothing extra required
+#   Profile/Shipping  : /LTCG /OPT:REF /OPT:ICF
 function(gpbt_applyCompileFlags)
   gpbt_checkInTargetDefinition("gpbt_applyBuildTypeFlags")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
@@ -30,6 +30,8 @@ function(gpbt_applyCompileFlags)
   endif()
 
   gpbt_getScopedProperty(_targetEnableStrictWarnings enableStrictWarnings)
+  gpbt_getScopedProperty(_targetEnableFastMath enableFastMath)
+  gpbt_getLTOConfigs(ltoConfigs)
 
   gpbt_appendScopedProperty(_targetPrivateCompileOptions
     # Core strict-warning triad
@@ -88,8 +90,7 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Debug>:/Od>"
     "$<$<CONFIG:Debug>:/Ob0>"
     "$<$<CONFIG:Debug>:/Oi->"
-    "$<$<CONFIG:Debug>:/Zi>"
-    "$<$<CONFIG:Debug>:/RTC1>"
+    "$<$<AND:$<CONFIG:Debug>,$<NOT:$<BOOL:${GPBT_SANITIZER_ADDRESS}>>>:/RTC1>"
     "$<$<CONFIG:Debug>:/sdl>"
     "$<$<CONFIG:Debug>:/MDd>"
 
@@ -98,28 +99,23 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Development>:/Ob2>"
     "$<$<CONFIG:Development>:/Oi>"
     "$<$<CONFIG:Development>:/Ot>"
-    "$<$<CONFIG:Development>:/Zi>"
     "$<$<CONFIG:Development>:/MD>"
 
-    # Profile, shipping-equivalent performance; instrumentation-friendly call stacks
-    "$<$<CONFIG:Profile>:/O2>"
-    "$<$<CONFIG:Profile>:/Ob2>"
-    "$<$<CONFIG:Profile>:/Oi>"
-    "$<$<CONFIG:Profile>:/Ot>"
+    # Profile: the code generation of Shipping, plus what a profiler needs
     "$<$<CONFIG:Profile>:/Oy->"   # Retain frame pointers for PIX, VTune, Optick, Tracy
-    "$<$<CONFIG:Profile>:/Zi>"
-    "$<$<CONFIG:Profile>:/MD>"
 
-    # Shipping, maximum throughput, minimal binary size, link-time optimization
-    "$<$<CONFIG:Shipping>:/O2>"
-    "$<$<CONFIG:Shipping>:/Ob3>"  # Aggressive inlining beyond /O2 (MSVC 2019 16.4+)
-    "$<$<CONFIG:Shipping>:/Oi>"
-    "$<$<CONFIG:Shipping>:/Ot>"
-    "$<$<CONFIG:Shipping>:/GL>"   # Whole-Program Optimization (WPO), requires /LTCG at link
-    "$<$<CONFIG:Shipping>:/Gw>"   # Package globals as individual COMDATs (enables /OPT:REF on data)
-    "$<$<CONFIG:Shipping>:/GS->"  # Disable stack canary (10-15ns saved per call on hot paths)
-    "$<$<CONFIG:Shipping>:/fp:fast>"
-    "$<$<CONFIG:Shipping>:/MD>"
+    # Profile and Shipping, maximum throughput, link-time optimization
+    "$<$<CONFIG:Profile,Shipping>:/O2>"
+    "$<$<CONFIG:Profile,Shipping>:/Ob3>"  # Aggressive inlining beyond /O2 (MSVC 2019 16.4+)
+    "$<$<CONFIG:Profile,Shipping>:/Oi>"
+    "$<$<CONFIG:Profile,Shipping>:/Ot>"
+    "$<$<CONFIG:${ltoConfigs}>:/GL>"      # Whole-Program Optimization (WPO), requires /LTCG at link
+    "$<$<CONFIG:Profile,Shipping>:/Gw>"   # Package globals as individual COMDATs (enables /OPT:REF on data)
+    "$<$<CONFIG:Profile,Shipping>:/GS->"  # Disable stack canary on hot paths
+    "$<$<CONFIG:Profile,Shipping>:/MD>"
+
+    # Opt-in per module with gpEnableFastMath(), in every configuration so that results do not depend on it
+    "$<$<BOOL:${enableFastMath}>:/fp:fast>"
   )
 
   # Preprocessor definitions are routed through compile_definitions (not compile_options) so
@@ -140,21 +136,4 @@ function(gpbt_applyCompileFlags)
   # _targetLTOFlag is not used for MSVC (the mechanism is /GL+/LTCG, not -flto=...) but
   # we set it to a non-empty value so the duplicate-flag check doesn't warn.
   gpbt_setScopedProperty(_targetLTOFlag "")
-
-  # Sanitizers: only AddressSanitizer is supported by MSVC.
-  # TSan, MSan, and UBSan have no MSVC runtime support.
-  if(GPBT_SANITIZER_THREAD)
-    gpbt_log(WARNING "GPBT_SANITIZER_THREAD (TSan) is not supported by MSVC. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_MEMORY)
-    gpbt_log(WARNING "GPBT_SANITIZER_MEMORY (MSan) is not supported by MSVC. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_UNDEFINED_BEHAVIOR)
-    gpbt_log(WARNING "GPBT_SANITIZER_UNDEFINED_BEHAVIOR (UBSan) is not supported by MSVC. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_ADDRESS)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:/fsanitize=address>"
-    )
-  endif()
 endfunction()

@@ -17,11 +17,11 @@ include(gp-build-tool/compilers/default)
 #   /W4 /WX /permissive- + -Wextra       – diagnostics
 #   /EHsc /GS /Gy /GF                    – universal code-gen baseline
 #   /Zc:*                                – conformance fixes required for C++23
-#   /GL + /Gw                            – Shipping: WPO (requires /LTCG in the linker step)
+#   -flto=thin /Gw                       – Profile, Shipping: ThinLTO, performed by lld-link
 #
 # Linker pairing
 #   All configs  : lld-link (via msvc-link.cmake)
-#   Shipping     : /LTCG /OPT:REF /OPT:ICF
+#   Profile, Shipping : /OPT:REF /OPT:ICF
 function(gpbt_applyCompileFlags)
   gpbt_checkInTargetDefinition("gpbt_applyBuildTypeFlags")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
@@ -32,6 +32,8 @@ function(gpbt_applyCompileFlags)
   endif()
 
   gpbt_getScopedProperty(_targetEnableStrictWarnings enableStrictWarnings)
+  gpbt_getScopedProperty(_targetEnableFastMath enableFastMath)
+  gpbt_getLTOConfigs(ltoConfigs)
 
   gpbt_appendScopedProperty(_targetPrivateCompileOptions
     # Core MSVC-compatible strict-warning triad
@@ -90,27 +92,23 @@ function(gpbt_applyCompileFlags)
 
     # Debug, zero optimization, maximum diagnostic fidelity, runtime safety nets
     "$<$<CONFIG:Debug>:/Od>"
-    "$<$<CONFIG:Debug>:/Zi>"
     "$<$<CONFIG:Debug>:/MDd>"
     "$<$<CONFIG:Debug>:-fstack-protector-strong>"
 
     # Development, ship-class speed with debuggable PDB output
     "$<$<CONFIG:Development>:/O2>"
-    "$<$<CONFIG:Development>:/Zi>"
     "$<$<CONFIG:Development>:/MD>"
 
-    # Profile, shipping-equivalent performance; instrumentation-friendly call stacks
-    "$<$<CONFIG:Profile>:/O2>"
-    "$<$<CONFIG:Profile>:/Zi>"
-    "$<$<CONFIG:Profile>:/MD>"
+    # Profile and Shipping, maximum throughput, link-time optimization
+    "$<$<CONFIG:Profile,Shipping>:/O2>"
+    "$<$<CONFIG:Profile,Shipping>:/Gw>"   # Package globals as individual COMDATs
+    "$<$<CONFIG:Profile,Shipping>:/MD>"
+    "$<$<CONFIG:${ltoConfigs}>:-flto=thin>"
+
     "/Oy-"                    # Retain frame pointers for PIX, VTune, Optick, Tracy
 
-    # Shipping, maximum throughput, minimal binary size, link-time optimization
-    "$<$<CONFIG:Shipping>:/O2>"
-    "$<$<CONFIG:Shipping>:/GL>"   # Whole-Program Optimization (WPO), requires /LTCG at link
-    "$<$<CONFIG:Shipping>:/Gw>"   # Package globals as individual COMDATs
-    "$<$<CONFIG:Shipping>:/MD>"
-    "$<$<CONFIG:Shipping>:-flto=thin>" # Clang-CL maps /GL to ThinLTO when using lld-link
+    # Opt-in per module with gpEnableFastMath(), in every configuration so that results do not depend on it
+    "$<$<BOOL:${enableFastMath}>:/fp:fast>"
   )
 
   # Preprocessor definitions are routed through compile_definitions (not compile_options) so
@@ -127,24 +125,6 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Shipping>:GPBT_SHIPPING=1>"
   )
 
-  # MSVC WPO coupling: /GL (set above in compile options) requires /LTCG at link time.
-  # msvc-link.cmake handles the /LTCG /OPT:REF /OPT:ICF flags.
+  # lld-link recognizes ThinLTO objects without a flag at link time.
   gpbt_setScopedProperty(_targetLTOFlag "")
-
-  # Sanitizers: only AddressSanitizer is supported on Windows with clang-cl.
-  # TSan, MSan, and UBSan have no Windows runtime support.
-  if(GPBT_SANITIZER_THREAD)
-    gpbt_log(WARNING "GPBT_SANITIZER_THREAD (TSan) is not supported on Windows. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_MEMORY)
-    gpbt_log(WARNING "GPBT_SANITIZER_MEMORY (MSan) is not supported on Windows. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_UNDEFINED_BEHAVIOR)
-    gpbt_log(WARNING "GPBT_SANITIZER_UNDEFINED_BEHAVIOR (UBSan) is not supported on Windows. This option will be ignored.")
-  endif()
-  if(GPBT_SANITIZER_ADDRESS)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=address>"
-    )
-  endif()
 endfunction()

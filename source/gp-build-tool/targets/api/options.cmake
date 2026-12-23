@@ -38,6 +38,16 @@ function(gpbt_disableStrictWarnings)
   gpbt_log(VERBOSE "Disabled strict warnings for target")
 endfunction()
 
+# @brief Relax IEEE-754 rules for the current target (-ffast-math, or /fp:fast on Windows).
+# @remarks Applied in every configuration, so that results do not change between them. The compiler may then assume
+#          that NaN and infinity never occur: do not use it in code that checks for them.
+function(gpbt_enableFastMath)
+  gpbt_checkInTargetDefinition("gpbt_enableFastMath")
+  gpbt_runOnlyDuringPhase("REGISTRATION")
+  gpbt_setScopedProperty(_targetEnableFastMath TRUE)
+  gpbt_log(VERBOSE "Enabled fast math for target")
+endfunction()
+
 # @brief Force the current module target to be built as a static library, regardless of
 #        the global BUILD_SHARED_LIBS / GPBT_IS_MONOLITHIC setting.
 function(gpbt_setStatic)

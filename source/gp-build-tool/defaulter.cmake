@@ -32,6 +32,18 @@ else()
   endif()
 endif()
 
+# Debug information format of MSVC and Clang-CL. Pass -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded (/Z7) to make
+# object files cacheable by sccache or ccache.
+if(NOT DEFINED CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
+  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Development,Profile>:ProgramDatabase>")
+endif()
+
+# The MSVC runtime checks cannot be combined with AddressSanitizer.
+if(MSVC AND GPBT_SANITIZER_ADDRESS)
+  string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+  string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+endif()
+
 # DEVELOPMENT: Map it to behave like RelWithDebInfo natively
 set(CMAKE_C_FLAGS_DEVELOPMENT "${CMAKE_C_FLAGS_RELWITHDEBINFO}" CACHE STRING "Flags for Development" FORCE)
 set(CMAKE_CXX_FLAGS_DEVELOPMENT "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}" CACHE STRING "Flags for Development" FORCE)

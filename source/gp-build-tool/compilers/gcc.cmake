@@ -14,12 +14,12 @@ include(gp-build-tool/compilers/default)
 #   -Wall -Wextra -Werror + curated set  – diagnostics
 #   -fvisibility=hidden                  – default hidden ELF visibility
 #   -ffunction-sections -fdata-sections  – per-symbol sections (pairs with --gc-sections)
-#   -flto=auto                           – Shipping: parallel full LTO
-#   -fno-semantic-interposition          – Shipping: elide PLT trampolines within a DSO
+#   -flto=auto                           – Profile, Shipping: parallel full LTO
+#   -fno-semantic-interposition          – Profile, Shipping: elide PLT trampolines within a DSO
 #
 # Linker pairing
-#   Debug/Development/Profile : -Wl,--gc-sections (prune dead code)
-#   Shipping                  : -Wl,--gc-sections -Wl,-O3 -Wl,--as-needed + LTO plugin
+#   Debug/Development : -Wl,--gc-sections (prune dead code)
+#   Profile/Shipping  : -Wl,--gc-sections -Wl,-O3 -Wl,--as-needed + LTO plugin
 function(gpbt_applyCompileFlags)
   gpbt_checkInTargetDefinition("gpbt_applyBuildTypeFlags")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
@@ -30,6 +30,8 @@ function(gpbt_applyCompileFlags)
   endif()
 
   gpbt_getScopedProperty(_targetEnableStrictWarnings enableStrictWarnings)
+  gpbt_getScopedProperty(_targetEnableFastMath enableFastMath)
+  gpbt_getLTOConfigs(ltoConfigs)
 
   gpbt_appendScopedProperty(_targetPrivateCompileOptions
     # Standard triad
@@ -87,32 +89,34 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Development>:-fno-omit-frame-pointer>"  # Keep frame pointers for devtools
     "$<$<CONFIG:Development>:-fstack-protector>"        # Lighter canary vs -strong
 
-    # Profile
-    "$<$<CONFIG:Profile>:-O3>"
-    "$<$<CONFIG:Profile>:-g>"                                 # Symbols for perf/callgrind/Tracy
-    "$<$<CONFIG:Profile>:-fno-omit-frame-pointer>"            # Mandatory for perf record / gprof / Valgrind
-    "$<$<CONFIG:Profile>:-fno-inline-functions-called-once>"  # Prevent single-caller collapse: more accurate hot-path attribution
+    # Profile: the code generation of Shipping, plus what a profiler needs
+    "$<$<CONFIG:Profile>:-g>"                           # Symbols for perf/callgrind/Tracy
+    "$<$<CONFIG:Profile>:-fno-omit-frame-pointer>"      # Mandatory for perf record / gprof / Valgrind
+
+    # Profile and Shipping
+    "$<$<CONFIG:Profile,Shipping>:-O3>"
+    "$<$<CONFIG:${ltoConfigs}>:-flto=auto>"                       # Full LTO, threads = nproc
+    "$<$<CONFIG:Profile,Shipping>:-fno-semantic-interposition>"   # Elide PLT indirection for within-DSO calls (GCC 8+)
+    "$<$<CONFIG:Profile,Shipping>:-fmerge-all-constants>"         # Merge identical constants across TUs
+    "$<$<CONFIG:Profile,Shipping>:-fno-stack-protector>"          # Remove canaries from hot paths
 
     # Shipping
-    "$<$<CONFIG:Shipping>:-O3>"
-    "$<$<CONFIG:Shipping>:-ffast-math>"                     # Relax IEEE-754: reassoc, no NaN/Inf, fused ops
     "$<$<CONFIG:Shipping>:-fomit-frame-pointer>"            # Reclaim RBP/X29 as a GPR on x64/ARM64
-    "$<$<CONFIG:Shipping>:-flto=auto>"                      # Full LTO, threads = nproc
-    "$<$<CONFIG:Shipping>:-fno-semantic-interposition>"     # Elide PLT indirection for within-DSO calls (GCC 8+)
-    "$<$<CONFIG:Shipping>:-fmerge-all-constants>"           # Merge identical constants across TUs
-    "$<$<CONFIG:Shipping>:-fno-stack-protector>"            # Remove canaries from hot paths
     "$<$<CONFIG:Shipping>:-fno-unwind-tables>"              # Strip .eh_frame/.ARM.exidx if exceptions disabled
     "$<$<CONFIG:Shipping>:-fno-asynchronous-unwind-tables>" # Strip async-unwind metadata
+
+    # Opt-in per module with gpEnableFastMath(), in every configuration so that results do not depend on it
+    "$<$<BOOL:${enableFastMath}>:-ffast-math>"              # Relax IEEE-754: reassoc, no NaN/Inf, fused ops
   )
 
   # Preprocessor definitions are routed through compile_definitions (not compile_options) so
   # they are visible to CMake's definition management and IDE generators.
   gpbt_appendScopedProperty(_targetPrivateCompileDefinitions
-    # Debug, libstdc++ bounds and iterator validity checks
+    # Debug, libstdc++ precondition checks. _GLIBCXX_DEBUG would change the layout of the containers, and with it
+    # the ABI shared with tests, system libraries and prebuilt thirdparty binaries.
     "$<$<CONFIG:Debug>:DEBUG>"
     "$<$<CONFIG:Debug>:_DEBUG>"
-    "$<$<CONFIG:Debug>:_GLIBCXX_DEBUG>"
-    "$<$<CONFIG:Debug>:_GLIBCXX_DEBUG_PEDANTIC>"
+    "$<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>"
 
     # Development / Profile / Shipping, disable assert guards
     "$<$<CONFIG:Development>:NDEBUG>"
@@ -124,27 +128,5 @@ function(gpbt_applyCompileFlags)
 
   # Store the LTO flag so the linker file (ld.cmake) can append it to link options.
   # GCC full LTO requires -flto=auto at both compile and link time.
-  gpbt_setScopedProperty(_targetLTOFlag "$<$<CONFIG:Shipping>:-flto=auto>")
-
-  # Sanitizers: excluded from Shipping (incompatible with LTO, -ffast-math, -fomit-frame-pointer).
-  # MSan is a Clang-only sanitizer; GCC does not ship an instrumented libc.
-  if(GPBT_SANITIZER_MEMORY)
-    gpbt_log(WARNING "GPBT_SANITIZER_MEMORY (MSan) is not supported by GCC. Use a Clang toolchain or disable this option.")
-  endif()
-  if(GPBT_SANITIZER_ADDRESS)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=address>"
-      "$<$<NOT:$<CONFIG:Shipping>>:-fno-omit-frame-pointer>"
-    )
-  endif()
-  if(GPBT_SANITIZER_THREAD)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=thread>"
-    )
-  endif()
-  if(GPBT_SANITIZER_UNDEFINED_BEHAVIOR)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=undefined>"
-    )
-  endif()
+  gpbt_setScopedProperty(_targetLTOFlag "$<$<CONFIG:${ltoConfigs}>:-flto=auto>")
 endfunction()

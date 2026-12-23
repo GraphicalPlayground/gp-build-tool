@@ -188,6 +188,7 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetEnableExamples FALSE
     _targetEnableISPC FALSE
     _targetEnableStrictWarnings TRUE
+    _targetEnableFastMath FALSE
     _targetEnableUnityBuild FALSE
     _targetIsBuildShared TRUE
 

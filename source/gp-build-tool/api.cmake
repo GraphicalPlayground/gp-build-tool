@@ -216,6 +216,11 @@ macro(gpDisableStrictWarnings)
   gpbt_disableStrictWarnings()
 endmacro()
 
+# @brief Relax IEEE-754 rules for the current target (-ffast-math, or /fp:fast on Windows). Off by default.
+macro(gpEnableFastMath)
+  gpbt_enableFastMath()
+endmacro()
+
 # @brief Force the current module to link as a static library.
 macro(gpSetStatic)
   gpbt_setStatic()
