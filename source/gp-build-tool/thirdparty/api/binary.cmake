@@ -32,7 +32,8 @@ function(gpbt_thirdpartyBinary)
     gpbt_log(FATAL "gpThirdpartyBinary: URL is required")
   endif()
   if(NOT _BIN_HASH)
-    gpbt_log(WARNING "gpThirdpartyBinary: no HASH provided, archive integrity will not be verified. Add HASH \"SHA256=...\" for production use.")
+    gpbt_getScopedProperty(_packageName packageName)
+    gpbt_log(WARNING "gpThirdpartyBinary: no HASH provided for '${packageName}', archive integrity will not be verified. Add HASH \"SHA256=...\" for production use.")
   endif()
 
   # Get current binary slot index

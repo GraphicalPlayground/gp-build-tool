@@ -55,6 +55,21 @@ set(GPBT_THIRDPARTY_MODE "AUTO" CACHE STRING "Thirdparty resolution mode: AUTO (
 set_property(CACHE GPBT_THIRDPARTY_MODE PROPERTY STRINGS AUTO SOURCE BINARY)
 option(GPBT_THIRDPARTY_UPDATES_DISCONNECTED "Skip network checks for already-fetched thirdparty packages (faster reconfigure)" ON)
 
+# Download cache shared by every build directory. Only archives declared with a HASH are cached.
+if(DEFINED ENV{GPBT_THIRDPARTY_CACHE_DIR})
+  set(_gpbt_cacheDir "$ENV{GPBT_THIRDPARTY_CACHE_DIR}")
+elseif(CMAKE_HOST_WIN32 AND DEFINED ENV{LOCALAPPDATA})
+  set(_gpbt_cacheDir "$ENV{LOCALAPPDATA}/gpbt/downloads")
+elseif(DEFINED ENV{XDG_CACHE_HOME})
+  set(_gpbt_cacheDir "$ENV{XDG_CACHE_HOME}/gpbt/downloads")
+elseif(DEFINED ENV{HOME})
+  set(_gpbt_cacheDir "$ENV{HOME}/.cache/gpbt/downloads")
+else()
+  set(_gpbt_cacheDir "")
+endif()
+file(TO_CMAKE_PATH "${_gpbt_cacheDir}" _gpbt_cacheDir)
+set(GPBT_THIRDPARTY_CACHE_DIR "${_gpbt_cacheDir}" CACHE PATH "Directory where downloaded thirdparty archives are kept (empty disables the cache)")
+
 # Determine the smart default for libc++
 set(GPBT_DEFAULT_USE_LIBCXX OFF)
 

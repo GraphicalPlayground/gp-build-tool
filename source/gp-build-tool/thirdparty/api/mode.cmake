@@ -22,7 +22,8 @@ set(GPBT_THIRDPARTY_AVAILABLE_MODES "AUTO;SOURCE;BINARY")
 #
 #   Resolution priority: AUTO = SYSTEM (if declared) → BINARY → SOURCE
 #                        BINARY = BINARY only (FATAL if no prebuilt matches)
-#                        SOURCE = SOURCE only (SYSTEM and BINARY are skipped)
+#                        SOURCE = SOURCE only
+#   Apple frameworks and Windows SDK libraries exist only on the system, so every mode uses them.
 function(gpbt_setThirdpartyMode mode)
   if(NOT mode IN_LIST GPBT_THIRDPARTY_AVAILABLE_MODES)
     gpbt_log(FATAL "gpSetThirdpartyMode: invalid mode '${mode}'. Valid values: ${GPBT_THIRDPARTY_AVAILABLE_MODES}")
