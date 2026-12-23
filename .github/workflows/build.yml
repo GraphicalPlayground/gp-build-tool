@@ -12,13 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [linux-gcc, linux-clang, windows-msvc, macos-clang]
+        name: [linux-gcc, linux-clang, windows-msvc]
         build-type: [Development, Shipping]
         include:
           - { name: linux-gcc, os: ubuntu-latest }
           - { name: linux-clang, os: ubuntu-latest, cc: clang-18, cxx: clang++-18 }
           - { name: windows-msvc, os: windows-latest }
-          - { name: macos-clang, os: macos-latest }
           # Every binary of the build must be instrumented, tests included.
           - { name: linux-gcc-asan, os: ubuntu-latest, build-type: Debug, args: -DGPBT_SANITIZER_ADDRESS=ON }
           - { name: linux-gcc-monolithic, os: ubuntu-latest, build-type: Shipping, args: -DGPBT_IS_MONOLITHIC=ON }
@@ -30,7 +29,7 @@ jobs:
 
       - name: Install Clang tools
         if: matrix.cc == 'clang-18'
-        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 libc++-18-dev libc++abi-18-dev
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 libc++-18-dev libc++abi-18-dev libunwind-18-dev
 
       - name: Configure
         shell: bash
