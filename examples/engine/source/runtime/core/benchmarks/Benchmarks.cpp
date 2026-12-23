@@ -38,12 +38,3 @@ static void sumIntegers(benchmark::State& state)
 
 // From data that fits in the L1 cache to data that does not fit in L2.
 BENCHMARK(sumIntegers)->RangeMultiplier(8)->Range(1 << 10, 1 << 20);
-static void failing(benchmark::State& state) { state.SkipWithError("broken"); for (auto _: state) {} }
-BENCHMARK(failing);
-int main(int argc, char** argv)
-{
-    benchmark::Initialize(&argc, argv);
-    benchmark::AddCustomContext("own_main", "yes");
-    benchmark::RunSpecifiedBenchmarks();
-    return 0;
-}

@@ -41,7 +41,7 @@ GPBT applies different sets of flags depending on the active compiler and config
 | All | `/W4`, `/WX`, `/permissive-`, `/Zc:__cplusplus`, `/EHsc`, `/GS`, `/Gy`, `/GF` |
 | Debug | `/Od`, `/Zi`, `/RTC1`, `/sdl` |
 | Development | `/O2`, `/Zi` |
-| Profile | `/O2`, `/Zi`, `/Oy-` |
+| Profile | Same as Shipping, plus `/Zi`, `/Oy-` |
 | Shipping | `/O2`, `/Ob3`, `/GL` (WPO), `/Gw`, `/GS-` |
 
 ### Clang-CL (Windows)
@@ -51,8 +51,8 @@ GPBT applies different sets of flags depending on the active compiler and config
 | All | `/W4`, `/WX`, `/permissive-`, `-Wextra`, `/Zc:__cplusplus`, `/EHsc`, `/GS`, `/Gy`, `/GF`, `/Oy-` |
 | Debug | `/Od`, `/Zi`, `-fstack-protector-strong` |
 | Development | `/O2`, `/Zi` |
-| Profile | `/O2`, `/Zi` |
-| Shipping | `/O2`, `/GL` (WPO), `/Gw`, `-flto=thin` |
+| Profile | Same as Shipping, plus `/Zi` |
+| Shipping | `/O2`, `/Gw`, `-flto=thin` |
 
 ### Clang
 
@@ -61,8 +61,8 @@ GPBT applies different sets of flags depending on the active compiler and config
 | All | `-Wall`, `-Wextra`, `-Werror`, `-fvisibility=hidden`, `-ffunction-sections`, `-fdata-sections` |
 | Debug | `-O0`, `-g3`, `-fno-omit-frame-pointer`, `-fstack-protector-strong` |
 | Development | `-O2`, `-g`, `-fno-omit-frame-pointer` |
-| Profile | `-O3`, `-g`, `-fno-omit-frame-pointer`, `-fno-inline-functions` |
-| Shipping | `-O3`, `-ffast-math`, `-flto=thin`, `-fwhole-program-vtables` |
+| Profile | Same as Shipping, plus `-g`, `-fno-omit-frame-pointer` |
+| Shipping | `-O3`, `-flto=thin`, `-fwhole-program-vtables` |
 
 ### GCC
 
@@ -71,8 +71,20 @@ GPBT applies different sets of flags depending on the active compiler and config
 | All | `-Wall`, `-Wextra`, `-Werror`, `-fvisibility=hidden`, `-ffunction-sections`, `-fdata-sections` |
 | Debug | `-O0`, `-g3`, `-fno-omit-frame-pointer`, `-fstack-protector-strong` |
 | Development | `-O2`, `-g`, `-fno-omit-frame-pointer` |
-| Profile | `-O3`, `-g`, `-fno-omit-frame-pointer`, `-fno-inline-functions-called-once` |
-| Shipping | `-O3`, `-ffast-math`, `-flto=auto`, `-fno-semantic-interposition` |
+| Profile | Same as Shipping, plus `-g`, `-fno-omit-frame-pointer` |
+| Shipping | `-O3`, `-flto=auto`, `-fno-semantic-interposition` |
+
+On Windows, `/Zi` comes from `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT`. Set it to `Embedded` to use `/Z7`, which `sccache` and `ccache` need.
+
+GCC Debug builds define `_GLIBCXX_ASSERTIONS`, not `_GLIBCXX_DEBUG`: the latter changes the layout of the containers, so every library in the process would have to use it.
+
+## Processor features
+
+x64 builds target the baseline instruction set (SSE2) by default. Set `GPBT_ENABLE_AVX2=ON` to compile every target, thirdparty sources included, for processors with AVX2 and FMA. The result does not start on older processors. The option is ignored on ARM.
+
+## Fast maths
+
+No configuration relaxes floating-point rules by default. Use `gpEnableFastMath()` to opt a module in. See [Miscellaneous Options](../Api%20Usage/Miscs%20Options.md#fast-maths).
 
 ## C++ standard
 
@@ -84,7 +96,7 @@ All targets compile with strict warnings and warnings-as-errors enabled by defau
 
 ## Link-Time Optimisation
 
-LTO is applied in the `Shipping` configuration only. The strategy depends on the compiler:
+LTO is applied in the `Profile` and `Shipping` configurations. `Profile` builds without it when a sanitizer is enabled. The strategy depends on the compiler:
 
 - **Clang**: Thin LTO (`-flto=thin`). Faster link times than full LTO with most of the optimisation benefit.
 - **GCC**: Full LTO (`-flto=auto`). More aggressive, slower to link.
@@ -94,7 +106,7 @@ The LTO compile flag is passed to the linker via an internal property so the lin
 
 ## Sanitizer support
 
-The four sanitizer options apply to every target when enabled, in all non-Shipping configurations.
+The four sanitizer options apply to every target when enabled, tests and thirdparty sources included, in all non-Shipping configurations.
 
 | Sanitizer | GCC (Linux) | Clang (Linux) | Clang (macOS) | MSVC | Clang-CL |
 | --- | --- | --- | --- | --- | --- |

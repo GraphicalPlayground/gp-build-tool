@@ -28,6 +28,8 @@ The order of the directory arguments to `gpBuildToolAutoScan()` determines the o
 Scan order does not affect the final configuration order. GPBT sorts all registered targets topologically at the start of the configuration phase, so the order in which they are discovered during scanning is irrelevant to the build.
 :::
 
+Adding a module to a scanned directory reconfigures the project on the next build, unless `GPBT_CONFIGURE_DEPENDS` is `OFF`.
+
 ## Standard project layout
 
 The conventional layout for a Graphical Playground project is:

@@ -17,7 +17,7 @@ GPBT uses four named build configurations instead of CMake's default `Debug` / `
 | --- | --- | --- | --- | --- |
 | `Debug` | Off | Full | Enabled | Investigating bugs, stepping through the debugger |
 | `Development` | On | Full | Enabled | Day-to-day engineering work |
-| `Profile` | On | Off | Disabled | Profiling sessions, performance analysis |
+| `Profile` | On, same as Shipping | Full | Disabled | Profiling sessions, performance analysis |
 | `Shipping` | On | Off | Disabled | Final product builds, distribution |
 
 ### Debug
@@ -34,7 +34,9 @@ Set your IDE's default build to `Development`, not `Debug`. You get debuggable s
 
 ### Profile
 
-Fully optimised, debug symbols stripped, assertions disabled. Use it for performance analysis only. The binary uses the same code generation as `Shipping`, so profiler results reflect real-world performance. Debug symbols are stripped because inlining can produce misleading callstacks in profiler output.
+Fully optimised, assertions disabled. Use it for performance analysis only. It uses the same optimisations as `Shipping`, including LTO, so profiler results reflect real-world performance. It also keeps debug symbols and frame pointers, which profilers need to show callstacks.
+
+Like `Shipping`, it links slowly. Inlined functions appear as part of their caller in some profilers.
 
 ### Shipping
 

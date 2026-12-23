@@ -61,6 +61,24 @@ gpEndModule()
 Use `gpDisableStrictWarnings()` only as a short-term measure. The long-term goal should be to fix the warnings and re-enable strict mode.
 :::
 
+## Fast maths
+
+```cmake
+gpEnableFastMath()
+```
+
+Compiles the current module with `-ffast-math`, or `/fp:fast` on Windows. It is off by default and applies in every configuration, so results do not change between `Development` and `Shipping`.
+
+```cmake
+gpStartModule("renderer/particles")
+  gpEnableFastMath()
+gpEndModule()
+```
+
+:::warning
+The compiler can then assume that NaN and infinity never occur, and remove the checks for them. Results also differ slightly between compilers, so do not use it for physics or networking that must be deterministic. Inline functions in public headers follow the setting of the module that includes them.
+:::
+
 ## Static and shared linking
 
 By default, the linking mode of each module follows the `GPBT_IS_MONOLITHIC` setting. You can override this per-target:

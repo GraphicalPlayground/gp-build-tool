@@ -51,7 +51,7 @@ GPBT applies linker-specific flags per configuration. These complement the compi
 | Configuration | Key flags |
 | --- | --- |
 | All | `-fuse-ld=lld` |
-| Shipping | `-Wl,--gc-sections`, `-Wl,-O3`, `-Wl,--as-needed`, `-flto=thin` |
+| Profile, Shipping | `-Wl,--gc-sections`, `-Wl,-O3`, `-Wl,--as-needed`, `-flto=thin` |
 | Non-Shipping (when ASan enabled) | `-fsanitize=address` |
 | Non-Shipping (when TSan enabled) | `-fsanitize=thread` |
 | Non-Shipping (when MSan enabled) | `-fsanitize=memory` (Linux only) |
@@ -62,7 +62,7 @@ GPBT applies linker-specific flags per configuration. These complement the compi
 | Configuration | Key flags |
 | --- | --- |
 | All | `-Wl,--gc-sections` |
-| Shipping | `-Wl,-O3`, `-Wl,--as-needed`, `-flto=auto` |
+| Profile, Shipping | `-Wl,-O3`, `-Wl,--as-needed`, `-flto=auto` |
 | Non-Shipping (when ASan enabled) | `-fsanitize=address` |
 | Non-Shipping (when TSan enabled) | `-fsanitize=thread` |
 | Non-Shipping (when UBSan enabled) | `-fsanitize=undefined` |
@@ -71,15 +71,16 @@ GPBT applies linker-specific flags per configuration. These complement the compi
 
 | Configuration | Key flags |
 | --- | --- |
-| Shipping | `/LTCG`, `/OPT:REF`, `/OPT:ICF` |
+| Profile, Shipping | `/LTCG` (MSVC only), `/OPT:REF`, `/OPT:ICF` |
+| Profile | `/DEBUG` |
 
-When `/fsanitize=address` is in the compile options, the compiler links the ASan runtime automatically. No linker flag is needed.
+With `/fsanitize=address`, MSVC links the ASan runtime automatically. For Clang-CL, GPBT adds it to the link line. With both, GPBT copies the runtime DLL next to the executables.
 
 ### LD64
 
 | Configuration | Key flags |
 | --- | --- |
-| Shipping | `-Wl,-dead_strip`, `-flto=thin` |
+| Profile, Shipping | `-Wl,-dead_strip`, `-flto=thin` |
 | Non-Shipping (when ASan enabled) | `-fsanitize=address` |
 | Non-Shipping (when TSan enabled) | `-fsanitize=thread` |
 | Non-Shipping (when UBSan enabled) | `-fsanitize=undefined` |

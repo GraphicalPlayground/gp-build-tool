@@ -28,7 +28,7 @@ cmake -S . -B build -DGPBT_SANITIZER_UNDEFINED_BEHAVIOR=ON
 cmake -S . -B build -DGPBT_SANITIZER_ADDRESS=ON -DGPBT_SANITIZER_UNDEFINED_BEHAVIOR=ON
 ```
 
-Sanitizers apply to all targets with no per-target opt-out. An uninstrumented library can hide violations from the sanitizer runtime, which makes partial coverage useless.
+Sanitizers apply to all targets, including tests and thirdparty packages built from source, with no per-target opt-out. Prebuilt and system libraries are not instrumented. An uninstrumented library can hide violations from the sanitizer runtime, which makes partial coverage useless.
 
 ## Available sanitizers
 
@@ -80,11 +80,7 @@ UBSan does not share the interception layer and can be combined with any of the 
 
 ## Configuration scope
 
-Sanitizers run in `Debug`, `Development`, and `Profile` builds. `Shipping` always excludes them. Three things in `Shipping` break sanitizers:
-
-- LTO (`-flto=thin`, `-flto=auto`) is incompatible with ASan/TSan/MSan runtimes.
-- `-ffast-math` produces false positives for UBSan on intentional floating-point patterns.
-- `-fomit-frame-pointer` breaks stack trace symbolication.
+Sanitizers run in `Debug`, `Development`, and `Profile` builds. `Shipping` always excludes them, because it uses LTO and drops frame pointers. `Profile` turns LTO off when a sanitizer is enabled.
 
 ## Platform support
 
@@ -95,7 +91,7 @@ Sanitizers run in `Debug`, `Development`, and `Profile` builds. `Shipping` alway
 | MSan | No | Yes | No | No | No |
 | UBSan | Yes | Yes | Yes | No | No |
 
-On Windows, only ASan works, via `/fsanitize=address`. The compiler links the ASan runtime automatically; no linker flag is needed. GPBT skips TSan, MSan, and UBSan with a configure-time warning.
+On Windows, only ASan works, via `/fsanitize=address`. Clang-CL cannot combine it with the debug runtime library, so use `Development` there; GPBT rejects `Debug`. GPBT skips TSan, MSan, and UBSan with a configure-time warning.
 
 MSan is also skipped on macOS with a configure-time warning. The Apple libc is not instrumented, so the MSan runtime cannot observe memory through system calls.
 
