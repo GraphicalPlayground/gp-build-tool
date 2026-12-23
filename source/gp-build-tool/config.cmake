@@ -31,6 +31,9 @@ option(GPBT_IS_MONOLITHIC "Set to true to build all targets in a single monolith
 # Source discovery: set to FALSE in CI environments where filesystem polling is expensive.
 option(GPBT_CONFIGURE_DEPENDS "Rerun CMake configure when globbed source files change" TRUE)
 
+# Output directories. Multi-config generators always use one directory per configuration.
+option(GPBT_PER_CONFIG_OUTPUT_DIRECTORIES "Write binaries to binaries/bin/<config> with single-config generators too" FALSE)
+
 # Install export set name. All targets are added to this CMake export set.
 # Change this to match your project's find_package() name.
 set(GPBT_INSTALL_EXPORT_NAME "GPTargets" CACHE STRING "Name of the CMake install export set")
@@ -76,6 +79,14 @@ if(NOT DEFINED CACHE{GPBT_TEST_FRAMEWORK})
 endif()
 set_property(CACHE GPBT_TEST_FRAMEWORK PROPERTY STRINGS NONE GOOGLETEST CATCH2 CUSTOM)
 set(GPBT_TEST_FRAMEWORK_CUSTOM_TARGET "" CACHE STRING "CMake target to link test executables against when GPBT_TEST_FRAMEWORK=CUSTOM")
+
+# Benchmark framework integration
+# NONE            - gpEnableBenchmarks() generates nothing; no framework is fetched.
+# GOOGLEBENCHMARK - Google Benchmark 1.10.0 is fetched via the thirdparty system.
+# CUSTOM          - Use a CMake target you provide; set GPBT_BENCHMARK_FRAMEWORK_CUSTOM_TARGET to its name.
+set(GPBT_BENCHMARK_FRAMEWORK "NONE" CACHE STRING "Benchmark framework used by gpEnableBenchmarks(): NONE | GOOGLEBENCHMARK | CUSTOM")
+set_property(CACHE GPBT_BENCHMARK_FRAMEWORK PROPERTY STRINGS NONE GOOGLEBENCHMARK CUSTOM)
+set(GPBT_BENCHMARK_FRAMEWORK_CUSTOM_TARGET "" CACHE STRING "CMake target to link benchmark executables against when the framework is CUSTOM")
 
 # Sanitizer options
 option(GPBT_SANITIZER_ADDRESS "Enable AddressSanitizer (ASan) for all targets" FALSE)

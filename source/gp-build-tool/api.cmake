@@ -18,6 +18,7 @@ include(gp-build-tool/utilities/logger)
 include(gp-build-tool/utilities/git)
 include(gp-build-tool/thirdparty/core)
 include(gp-build-tool/testing/core)
+include(gp-build-tool/benchmarking/core)
 
 # @brief Apply the default policies and configurations for Graphical Playground targets.
 macro(gpApplyGraphicalPlaygroundDefaultPolicy)
@@ -28,9 +29,14 @@ macro(gpApplyGraphicalPlaygroundDefaultPolicy)
   set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
   # Change the default output directories for all targets to be under the "binaries" folder in the source directory.
-  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/lib)
-  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/lib)
-  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/bin)
+  # Single-config generators share it between configurations unless GPBT_PER_CONFIG_OUTPUT_DIRECTORIES is ON.
+  set(_gpbt_outputSuffix "")
+  if(GPBT_PER_CONFIG_OUTPUT_DIRECTORIES AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(_gpbt_outputSuffix "/${CMAKE_BUILD_TYPE}")
+  endif()
+  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/lib${_gpbt_outputSuffix})
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/lib${_gpbt_outputSuffix})
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/binaries/bin${_gpbt_outputSuffix})
 
   # Put Debug/Release in subfolders (Bin/Debug, Bin/Release)
   foreach(OUTPUTCONFIG ${CMAKE_CONFIGURATION_TYPES})
@@ -229,9 +235,13 @@ macro(gpEnableTests)
   gpbt_enableTests(${ARGN})
 endmacro()
 
-# @brief Enable per-target benchmark infrastructure (reserved).
+# @brief Enable benchmarks for the current target.
+# @param[in] FRAMEWORK (optional) Per-target override: GOOGLEBENCHMARK | CUSTOM.
+#   If omitted the global GPBT_BENCHMARK_FRAMEWORK setting is used.
+# @param[in] WHITEBOX (optional) Benchmarks also get the module's INTERNAL/PRIVATE include dirs and dependencies.
+# @param[in] DEPENDENCIES (optional) Modules or targets linked into the benchmark executable only.
 macro(gpEnableBenchmarks)
-  gpbt_enableBenchmarks()
+  gpbt_enableBenchmarks(${ARGN})
 endmacro()
 
 # @brief Enable per-target example infrastructure (reserved).

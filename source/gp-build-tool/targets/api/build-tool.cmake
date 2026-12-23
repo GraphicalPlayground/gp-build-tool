@@ -48,6 +48,7 @@ function(gpbt_endBuildTool)
   gpbt_logSection("Starting CONFIGURATION phase")
 
   gpbt_initTestingSystem()
+  gpbt_initBenchmarkSystem()
   gpbt_resolveThirdpartyPackages()
 
   gpbt_log(INFO "Sorting registered targets...")

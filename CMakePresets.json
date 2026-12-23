@@ -67,6 +67,17 @@
     },
 
     {
+      "name": "benchmark",
+      "displayName": "Benchmark",
+      "description": "Shipping code generation with benchmark executables and private output directories.",
+      "inherits": "shipping",
+      "cacheVariables": {
+        "GPBT_BENCHMARK_FRAMEWORK": "GOOGLEBENCHMARK",
+        "GPBT_PER_CONFIG_OUTPUT_DIRECTORIES": "TRUE"
+      }
+    },
+
+    {
       "name": "tests",
       "displayName": "Build Tool Tests",
       "description": "Run the GPBT CMake-level test suite (property system, string utilities, target API).",
@@ -129,6 +140,7 @@
     { "name": "development", "displayName": "Development", "configurePreset": "development" },
     { "name": "profile",     "displayName": "Profile",     "configurePreset": "profile"     },
     { "name": "shipping",    "displayName": "Shipping",    "configurePreset": "shipping"    },
+    { "name": "benchmark",   "displayName": "Benchmark",   "configurePreset": "benchmark"   },
     { "name": "tests",       "displayName": "Tests",       "configurePreset": "tests"       }
   ]
 }

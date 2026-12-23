@@ -109,13 +109,21 @@ gpEndModule()
 
 See [Unit Tests](../Features/Unit%20Tests.md) for a quick start and [Testing](../Testing.md) for the full reference.
 
-## Benchmark and example infrastructure
-
-Not yet implemented. These macros record intent but don't generate targets:
+## Enable benchmarks
 
 ```cmake
-gpEnableBenchmarks()  # Module has a benchmarks/ subdirectory
-gpEnableExamples()    # Module has an examples/ subdirectory
+gpEnableBenchmarks()
+gpEnableBenchmarks(FRAMEWORK <GOOGLEBENCHMARK|CUSTOM> WHITEBOX DEPENDENCIES <target>...)
 ```
 
-See [Benchmarks](../Features/Benchmarks.md) for the planned behaviour.
+Generates a benchmark executable from the target's `benchmarks/` subdirectory, compiled with the module's own flags. Nothing is generated while `GPBT_BENCHMARK_FRAMEWORK` is `NONE`, which is the default.
+
+See [Benchmarks](../Features/Benchmarks.md) for the options and the full workflow.
+
+## Example infrastructure
+
+Not yet implemented. This macro records intent but doesn't generate targets:
+
+```cmake
+gpEnableExamples()    # Module has an examples/ subdirectory
+```

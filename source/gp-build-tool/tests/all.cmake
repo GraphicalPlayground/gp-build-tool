@@ -19,6 +19,9 @@ include(gp-build-tool/tests/targets/dependencies)
 include(gp-build-tool/tests/targets/options)
 include(gp-build-tool/tests/targets/sort)
 
+# Benchmark tests
+include(gp-build-tool/tests/benchmarking/benchmarks)
+
 # Thirdparty management tests
 include(gp-build-tool/tests/thirdparty/source-targets)
 

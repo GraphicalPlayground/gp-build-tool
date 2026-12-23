@@ -88,11 +88,28 @@ function(gpbt_enableTests)
   endif()
 endfunction()
 
-# @brief Enable benchmarks for the current target (reserved for future per-target benchmark integration).
+# @brief Enable the benchmark executable of the current target.
+# @param[in] FRAMEWORK (optional) Per-target framework override: GOOGLEBENCHMARK | CUSTOM.
+#   If omitted the global GPBT_BENCHMARK_FRAMEWORK is used.
+# @param[in] WHITEBOX (optional) Give the benchmark executable the module's INTERNAL and PRIVATE include
+#   directories and dependencies, in addition to its PUBLIC interface.
+# @param[in] DEPENDENCIES (optional) Modules or targets linked into the benchmark executable only, never into the
+#   module itself, such as a shared benchmark harness.
+# @remarks Sources are auto-discovered from benchmarks/ next to the target's CMakeLists.txt.
 function(gpbt_enableBenchmarks)
   gpbt_checkInTargetDefinition("gpbt_enableBenchmarks")
   gpbt_runOnlyDuringPhase("REGISTRATION")
+
+  cmake_parse_arguments(_EB "WHITEBOX" "FRAMEWORK" "DEPENDENCIES" ${ARGN})
+  if(_EB_UNPARSED_ARGUMENTS)
+    gpbt_log(FATAL "gpEnableBenchmarks: unknown arguments '${_EB_UNPARSED_ARGUMENTS}'")
+  endif()
+  string(TOUPPER "${_EB_FRAMEWORK}" _normalizedFramework)
+
   gpbt_setScopedProperty(_targetEnableBenchmarks TRUE)
+  gpbt_setScopedProperty(_targetBenchmarkFramework "${_normalizedFramework}")
+  gpbt_setScopedProperty(_targetBenchmarksWhitebox "${_EB_WHITEBOX}")
+  gpbt_setScopedProperty(_targetBenchmarkDependencies "${_EB_DEPENDENCIES}")
   gpbt_log(VERBOSE "Benchmarks enabled for target")
 endfunction()
 

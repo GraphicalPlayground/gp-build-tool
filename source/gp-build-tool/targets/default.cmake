@@ -182,6 +182,9 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetTestsWhitebox FALSE
     _targetTestDependencies ""
     _targetEnableBenchmarks FALSE
+    _targetBenchmarkFramework ""
+    _targetBenchmarksWhitebox FALSE
+    _targetBenchmarkDependencies ""
     _targetEnableExamples FALSE
     _targetEnableISPC FALSE
     _targetEnableStrictWarnings TRUE
@@ -297,6 +300,12 @@ function(gpbt_endTarget)
   gpbt_getScopedProperty(_targetCleanName   targetCleanName)
   if(targetEnableTests)
     gpbt_generateTestTarget("${targetCleanName}")
+  endif()
+
+  # Generate a companion benchmark executable if the target opted in via gpEnableBenchmarks().
+  gpbt_getScopedProperty(_targetEnableBenchmarks targetEnableBenchmarks)
+  if(targetEnableBenchmarks)
+    gpbt_generateBenchmarkTarget("${targetCleanName}")
   endif()
 
   gpbt_popScope()

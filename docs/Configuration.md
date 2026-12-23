@@ -24,6 +24,7 @@ All variables prefixed with `GPBT_` belong to the build tool. Do not use this pr
 | --- | --- | --- | --- |
 | `GPBT_IS_MONOLITHIC` | `BOOL` | `OFF` | Build all modules into a single combined library instead of individual shared objects. |
 | `GPBT_CONFIGURE_DEPENDS` | `BOOL` | `ON` | Re-run CMake configure automatically when globbed source files change on disk. Disable in CI to reduce overhead. |
+| `GPBT_PER_CONFIG_OUTPUT_DIRECTORIES` | `BOOL` | `OFF` | Write binaries to `binaries/bin/<config>` and `binaries/lib/<config>` with single-configuration generators. Requires `gpApplyGraphicalPlaygroundDefaultPolicy()`. |
 | `GPBT_INSTALL_EXPORT_NAME` | `STRING` | `GPTargets` | Name of the CMake install export set. Change this to match your project's `find_package()` name. |
 
 ## Logging options
@@ -57,6 +58,15 @@ See [Graphviz Generation](./Features/Graphviz%20Generation.md) for details on re
 | `GPBT_TESTS_ENABLED` | `BOOL` | `OFF` | Configure the build tool's own internal test suite instead of the example targets. |
 | `GPBT_TESTS_FILTER_SECTION` | `STRING` | `""` | When set, only run test sections whose name contains this substring. |
 | `GPBT_RUNNING_IN_CI` | `BOOL` | `OFF` | Signal to the build tool that it is running inside a CI environment. Enables stricter checks. |
+
+## Benchmark options
+
+| Variable | Type | Default | Description |
+| --- | --- | --- | --- |
+| `GPBT_BENCHMARK_FRAMEWORK` | `STRING` | `NONE` | Framework used by `gpEnableBenchmarks()`. Valid values: `NONE`, `GOOGLEBENCHMARK`, `CUSTOM`. |
+| `GPBT_BENCHMARK_FRAMEWORK_CUSTOM_TARGET` | `STRING` | `""` | CMake target to link when the framework is `CUSTOM`. |
+
+See [Benchmarks](./Features/Benchmarks.md) for the full workflow.
 
 ## Thirdparty options
 
