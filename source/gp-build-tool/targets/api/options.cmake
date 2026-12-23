@@ -38,6 +38,16 @@ function(gpbt_disableStrictWarnings)
   gpbt_log(VERBOSE "Disabled strict warnings for target")
 endfunction()
 
+# @brief Relax IEEE-754 rules for the current target (-ffast-math, or /fp:fast on Windows).
+# @remarks Applied in every configuration, so that results do not change between them. The compiler may then assume
+#          that NaN and infinity never occur: do not use it in code that checks for them.
+function(gpbt_enableFastMath)
+  gpbt_checkInTargetDefinition("gpbt_enableFastMath")
+  gpbt_runOnlyDuringPhase("REGISTRATION")
+  gpbt_setScopedProperty(_targetEnableFastMath TRUE)
+  gpbt_log(VERBOSE "Enabled fast math for target")
+endfunction()
+
 # @brief Force the current module target to be built as a static library, regardless of
 #        the global BUILD_SHARED_LIBS / GPBT_IS_MONOLITHIC setting.
 function(gpbt_setStatic)
@@ -69,6 +79,9 @@ function(gpbt_enableTests)
   gpbt_runOnlyDuringPhase("REGISTRATION")
 
   cmake_parse_arguments(_ET "WHITEBOX" "FRAMEWORK" "DEPENDENCIES" ${ARGN})
+  if(_ET_UNPARSED_ARGUMENTS)
+    gpbt_log(FATAL "gpEnableTests: unknown arguments '${_ET_UNPARSED_ARGUMENTS}'")
+  endif()
 
   gpbt_setScopedProperty(_targetEnableTests TRUE)
   gpbt_setScopedProperty(_targetTestDependencies "${_ET_DEPENDENCIES}")
@@ -88,11 +101,28 @@ function(gpbt_enableTests)
   endif()
 endfunction()
 
-# @brief Enable benchmarks for the current target (reserved for future per-target benchmark integration).
+# @brief Enable the benchmark executable of the current target.
+# @param[in] FRAMEWORK (optional) Per-target framework override: GOOGLEBENCHMARK | CUSTOM.
+#   If omitted the global GPBT_BENCHMARK_FRAMEWORK is used.
+# @param[in] WHITEBOX (optional) Give the benchmark executable the module's INTERNAL and PRIVATE include
+#   directories and dependencies, in addition to its PUBLIC interface.
+# @param[in] DEPENDENCIES (optional) Modules or targets linked into the benchmark executable only, never into the
+#   module itself, such as a shared benchmark harness.
+# @remarks Sources are auto-discovered from benchmarks/ next to the target's CMakeLists.txt.
 function(gpbt_enableBenchmarks)
   gpbt_checkInTargetDefinition("gpbt_enableBenchmarks")
   gpbt_runOnlyDuringPhase("REGISTRATION")
+
+  cmake_parse_arguments(_EB "WHITEBOX" "FRAMEWORK" "DEPENDENCIES" ${ARGN})
+  if(_EB_UNPARSED_ARGUMENTS)
+    gpbt_log(FATAL "gpEnableBenchmarks: unknown arguments '${_EB_UNPARSED_ARGUMENTS}'")
+  endif()
+  string(TOUPPER "${_EB_FRAMEWORK}" _normalizedFramework)
+
   gpbt_setScopedProperty(_targetEnableBenchmarks TRUE)
+  gpbt_setScopedProperty(_targetBenchmarkFramework "${_normalizedFramework}")
+  gpbt_setScopedProperty(_targetBenchmarksWhitebox "${_EB_WHITEBOX}")
+  gpbt_setScopedProperty(_targetBenchmarkDependencies "${_EB_DEPENDENCIES}")
   gpbt_log(VERBOSE "Benchmarks enabled for target")
 endfunction()
 

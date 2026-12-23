@@ -150,3 +150,36 @@ gpbt_startTestSection("Sort: DYNAMIC dependencies affect order")
 
   gpbt_testResetBuildTool()
 gpbt_endTestSection()
+
+gpbt_startTestSection("Sort: names containing a slash are ordered")
+  gpbt_startBuildTool()
+
+  gpbt_startTarget("module" "slash/user" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_addDependency(PUBLIC slash/base)
+  gpbt_endTarget()
+
+  gpbt_startTarget("module" "slash/base" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_endTarget()
+
+  gpbt_sortTargets(_sorted)
+  gpbt_assertEqual("${_sorted}" "slash_base;slash_user" "'slash/base' should come before 'slash/user'")
+
+  gpbt_testResetBuildTool()
+gpbt_endTestSection()
+
+gpbt_startTestSection("Sort: a DYNAMIC dependency may link its host")
+  gpbt_startBuildTool()
+
+  gpbt_startTarget("module" "cyc/base" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_addDependency(DYNAMIC cyc/backend)
+  gpbt_endTarget()
+
+  gpbt_startTarget("module" "cyc/backend" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_addDependency(PUBLIC cyc/base)
+  gpbt_endTarget()
+
+  gpbt_sortTargets(_sorted)
+  gpbt_assertEqual("${_sorted}" "cyc_base;cyc_backend" "The host should come first and the sort should not fail")
+
+  gpbt_testResetBuildTool()
+gpbt_endTestSection()

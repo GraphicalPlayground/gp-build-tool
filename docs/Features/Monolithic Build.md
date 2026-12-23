@@ -1,18 +1,25 @@
 ---
 sidebar_position: 4
 title: Monolithic Build
-description: How GPBT's monolithic build mode combines all modules into a single library for distribution or whole-program optimisation.
+description: How GPBT's monolithic build mode links all modules into each executable for distribution or whole-program optimisation.
 tags:
   - monolithic
   - build modes
   - lto
 ---
 
-By default, GPBT builds each module as a separate shared library, which gives fast incremental builds and runtime loading. For certain deployment scenarios, combining everything into a single library makes more sense.
+By default, GPBT builds each module as a separate shared library, which gives fast incremental builds and runtime loading. For certain deployment scenarios, linking everything into the executable makes more sense.
 
 ## What monolithic mode does
 
-When `GPBT_IS_MONOLITHIC` is `ON`, all modules are built as static libraries and linked into one combined archive, a single `.a` or `.lib` file containing the entire engine, rather than dozens of individual shared objects.
+When `GPBT_IS_MONOLITHIC` is `ON`, all modules are built as static libraries and linked into each executable. The result is a single binary that contains the entire engine, rather than an executable and dozens of shared libraries.
+
+Two things differ from a plain static build:
+
+- `DYNAMIC` dependencies are linked too, since there is no library to load at runtime.
+- Every module is linked whole. Otherwise the linker drops the objects that nothing references, such as the ones that register a module at startup.
+
+Every target is compiled with `GP_IS_MONOLITHIC=1`, so export macros can expand to nothing.
 
 ## When to use it
 
@@ -43,7 +50,7 @@ Or in a `CMakePresets.json` entry:
 
 ## Effect on module targets
 
-In monolithic mode, every module that would have been a shared library is built as a static library instead. The CMake target names and aliases stay the same. Code that references `gp::renderer` or `gp::rhi_base` continues to work without changes.
+In monolithic mode, every module that would have been a shared library is built as a static library instead. The CMake target names and aliases stay the same. Code that references `gp::renderer` or `gp::rhi_base` continues to work without changes. `gpSetShared()` still forces a module to be a shared library.
 
 :::note
 Plugin targets are not affected by monolithic mode, as plugins are by definition runtime-loaded and cannot be statically linked into the host binary.
@@ -51,6 +58,6 @@ Plugin targets are not affected by monolithic mode, as plugins are by definition
 
 ## Combining with LTO
 
-GPBT applies the correct Link-Time Optimisation flags for the active compiler when building in `Shipping` configuration. In monolithic mode, those flags interact with the combined archive to produce a fully optimised final binary.
+GPBT applies the correct Link-Time Optimisation flags for the active compiler when building in `Profile` or `Shipping` configuration. In monolithic mode, the linker optimises across every module.
 
 The LTO strategy depends on the toolchain: thin LTO for Clang, full LTO for GCC and MSVC. Thin LTO trades a small amount of optimisation scope for noticeably faster link times, which is generally the better trade-off at engine scale.

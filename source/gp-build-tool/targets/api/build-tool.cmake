@@ -24,6 +24,8 @@ function(gpbt_startBuildTool)
   gpbt_setProperty(GPBT_CURRENT_PHASE "REGISTRATION")
   gpbt_logSection("Starting REGISTRATION phase")
 
+  gpbt_applyGlobalFlags()
+
   # Specifically add libc++ as compile and link option for Clang on non-Apple platforms.
   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND UNIX AND NOT APPLE)
     if (GPBT_USE_LIBCXX)
@@ -48,7 +50,10 @@ function(gpbt_endBuildTool)
   gpbt_logSection("Starting CONFIGURATION phase")
 
   gpbt_initTestingSystem()
+  gpbt_initBenchmarkSystem()
   gpbt_resolveThirdpartyPackages()
+
+  gpbt_checkUnknownDependencies()
 
   gpbt_log(INFO "Sorting registered targets...")
   gpbt_sortTargets(sortedTargets)
@@ -79,7 +84,11 @@ function(gpbt_endBuildTool)
     include("${targetLocation}/CMakeLists.txt")
   endforeach()
 
-  # Write the CMake package config export file so downstream projects can use find_package().
+  # Write the CMake package files so downstream projects can use find_package(${GPBT_INSTALL_EXPORT_NAME}).
+  set(_configFile "${CMAKE_BINARY_DIR}/gpbt/${GPBT_INSTALL_EXPORT_NAME}Config.cmake")
+  file(CONFIGURE OUTPUT "${_configFile}" @ONLY
+    CONTENT "include(\"\${CMAKE_CURRENT_LIST_DIR}/@GPBT_INSTALL_EXPORT_NAME@.cmake\")\n")
+  install(FILES "${_configFile}" DESTINATION "lib/cmake/${GPBT_INSTALL_EXPORT_NAME}")
   install(
     EXPORT "${GPBT_INSTALL_EXPORT_NAME}"
     FILE "${GPBT_INSTALL_EXPORT_NAME}.cmake"

@@ -8,12 +8,15 @@ on:
 
 jobs:
   run:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
 
       - name: Build and test
-        run: |
-          cmake -S . -B build -DGPBT_TESTS_ENABLED=TRUE -DGPBT_RUNNING_IN_CI=TRUE
+        run: cmake -S . -B build -DGPBT_TESTS_ENABLED=TRUE -DGPBT_RUNNING_IN_CI=TRUE

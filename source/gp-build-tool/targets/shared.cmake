@@ -23,6 +23,7 @@ macro(gpbt_applyTargetProperties)
   # because the compiler modules already handle it via -fvisibility-inlines-hidden.
   set_target_properties(${targetExportName} PROPERTIES
     OUTPUT_NAME "${targetOutputName}"
+    EXPORT_NAME "${targetCleanName}"
     DEFINE_SYMBOL "GP_${targetCleanNameUpper}_EXPORTS"
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -30,14 +31,19 @@ macro(gpbt_applyTargetProperties)
     FOLDER "${targetCustomFolder}"
   )
 
-  # On Windows shared libraries, WINDOWS_EXPORT_ALL_SYMBOLS auto-generates the __declspec(dllexport)
-  # decorators so callers don't need manual GP_API annotations during early development.
-  # This is intentionally mutually exclusive with -fvisibility=hidden (which only affects ELF/Mach-O).
-  if(WIN32 AND targetIsBuildShared)
-    set_target_properties(${targetExportName} PROPERTIES
-      WINDOWS_EXPORT_ALL_SYMBOLS ON
-    )
-    gpbt_log(VERBOSE "Enabled WINDOWS_EXPORT_ALL_SYMBOLS for target ${targetName} since it's a shared library on Windows")
+  # Exporting everything hides missing API macros until a build on another platform, and exports symbols such as
+  # operator new that replace the ones of every dependent. It stays the default because projects can rely on both.
+  if(WIN32 AND targetIsBuildShared AND GPBT_WINDOWS_EXPORT_ALL_SYMBOLS)
+    set_target_properties(${targetExportName} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+  endif()
+
+  # Installed binaries find the shared libraries of the package without LD_LIBRARY_PATH.
+  if(NOT DEFINED CMAKE_INSTALL_RPATH)
+    if(APPLE)
+      set_target_properties(${targetExportName} PROPERTIES INSTALL_RPATH "@loader_path/../lib")
+    elseif(UNIX)
+      set_target_properties(${targetExportName} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    endif()
   endif()
 
   if(targetEnableUnityBuild)
@@ -154,6 +160,83 @@ macro(gpbt_applyLinkOptions)
   endif()
 endmacro()
 
+# @brief Keep thirdparty targets out of the install export set, which does not contain them.
+# @param[in,out] listName Name of the list of resolved dependencies.
+# @remarks A static library exports its private dependencies, so CMake would otherwise refuse to generate the build.
+function(gpbt_hideThirdpartyFromExport listName)
+  list(TRANSFORM ${listName} REPLACE "^(gp::thirdparty::.+)$" "$<BUILD_INTERFACE:\\1>")
+  set(${listName} "${${listName}}" PARENT_SCOPE)
+endfunction()
+
+# @brief Attach the modules that an executable loads at runtime.
+# @param[in] executable The CMake executable target.
+# @param[in] ... Dependencies of the executable, from which the dependency graph is followed.
+# @remarks Modular builds only build these modules together with the executable, so it never loads an outdated library.
+#          Monolithic builds link them, and link every static module whole: nothing references the objects that
+#          register a module, so the linker would drop them.
+# @remarks They are attached to the executable and not to the module that declares them, because a runtime module
+#          usually links that same module, and CMake rejects the resulting cycle.
+function(gpbt_attachRuntimeDependencies executable)
+  set(pending "")
+  foreach(dependency IN LISTS ARGN)
+    gpbt_getRegisteredDependency("${dependency}" cleanDependency)
+    list(APPEND pending ${cleanDependency})
+  endforeach()
+  set(visited "")
+  set(runtimeModules "")
+  set(staticModules "")
+
+  while(pending)
+    list(POP_FRONT pending module)
+    if(module IN_LIST visited)
+      continue()
+    endif()
+    list(APPEND visited "${module}")
+
+    gpbt_pushScope("${module}")
+    gpbt_getScopedProperty(_targetType moduleType)
+    gpbt_getScopedProperty(_targetIsHeaderOnly isHeaderOnly)
+    gpbt_getScopedProperty(_targetIsBuildShared isShared)
+    if(moduleType STREQUAL "module" AND NOT isHeaderOnly AND NOT isShared)
+      list(APPEND staticModules "gp_${module}")
+    endif()
+    foreach(visibility IN ITEMS Public Internal Private Dynamic)
+      gpbt_getScopedProperty(_target${visibility}Dependencies dependencies)
+      foreach(dependency IN LISTS dependencies)
+        gpbt_getRegisteredDependency("${dependency}" cleanDependency)
+        if(NOT cleanDependency)
+          continue()
+        endif()
+        list(APPEND pending "${cleanDependency}")
+        if(visibility STREQUAL "Dynamic")
+          list(APPEND runtimeModules "${cleanDependency}")
+        endif()
+      endforeach()
+    endforeach()
+    gpbt_popScope()
+  endwhile()
+
+  list(REMOVE_DUPLICATES runtimeModules)
+  foreach(module IN LISTS runtimeModules)
+    gpbt_pushScope("${module}")
+    gpbt_getScopedProperty(_targetType moduleType)
+    gpbt_popScope()
+    if(NOT moduleType STREQUAL "module")
+      continue()
+    endif()
+    if(GPBT_IS_MONOLITHIC AND "gp_${module}" IN_LIST staticModules)
+      target_link_libraries(${executable} PRIVATE "gp_${module}")
+    else()
+      add_dependencies(${executable} "gp_${module}")
+    endif()
+  endforeach()
+
+  if(GPBT_IS_MONOLITHIC AND staticModules)
+    list(JOIN staticModules "," staticModules)
+    set_property(TARGET ${executable} PROPERTY LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,${staticModules}")
+  endif()
+endfunction()
+
 macro(gpbt_applyDependencies)
   gpbt_checkInTargetDefinition("gpbt_applyDependencies")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
@@ -168,6 +251,7 @@ macro(gpbt_applyDependencies)
   # INTERNAL dependencies: linked privately here; cross-module header access is handled
   # by the INTERNAL include directories (TODO: implement propagation mechanism).
   gpbt_resolveDependencyList(targetInternalDependencies resolvedInternalDependencies)
+  gpbt_hideThirdpartyFromExport(resolvedInternalDependencies)
   list(LENGTH resolvedInternalDependencies numInternalDeps)
   if(numInternalDeps GREATER 0)
     target_link_libraries(${targetExportName} PRIVATE ${resolvedInternalDependencies})
@@ -175,14 +259,15 @@ macro(gpbt_applyDependencies)
   endif()
 
   gpbt_resolveDependencyList(targetPrivateDependencies resolvedPrivateDependencies)
+  gpbt_hideThirdpartyFromExport(resolvedPrivateDependencies)
   list(LENGTH resolvedPrivateDependencies numPrivateDeps)
   if(numPrivateDeps GREATER 0)
     target_link_libraries(${targetExportName} PRIVATE ${resolvedPrivateDependencies})
     gpbt_log(VERBOSE "Linked ${numPrivateDeps} private dependencies to target ${targetName}")
   endif()
 
-  # DYNAMIC dependencies: listed in the dependency graph for build-order purposes but not
-  # linked. They represent modules loaded at runtime via dlopen/LoadLibrary.
+  # DYNAMIC dependencies: not linked here. They represent modules loaded at runtime via dlopen/LoadLibrary, which
+  # gpbt_attachRuntimeDependencies() attaches to the executables.
   # TODO: Generate a header with symbol paths for each dynamic dependency.
   list(LENGTH targetDynamicDependencies numDynamicDeps)
   if(numDynamicDeps GREATER 0)

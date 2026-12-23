@@ -25,6 +25,7 @@ function(gpbt_thirdpartySource)
     gpbt_log(FATAL "gpThirdpartySource: URL is required")
   endif()
   if(NOT _SRC_HASH)
+    gpbt_getScopedProperty(_packageName packageName)
     gpbt_log(WARNING "gpThirdpartySource: no HASH provided for '${packageName}', archive integrity will not be verified. Add HASH \"SHA256=...\" for production use.")
   endif()
 

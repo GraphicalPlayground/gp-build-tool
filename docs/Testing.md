@@ -191,6 +191,16 @@ To run only tests matching a name pattern:
 ctest --test-dir build -R "runtime_core" --output-on-failure
 ```
 
+CTest stops a test after `GPBT_TEST_TIMEOUT` seconds (600 by default). Each test also has a label equal to its CMake target name:
+
+```bash
+ctest --test-dir build -L gp_runtime_core_tests
+```
+
+### One CTest test per case
+
+By default, each target is one CTest test. Set `GPBT_TEST_DISCOVERY=ON` to register every GoogleTest case separately, as `gp_runtime_core_tests.MathUtilsTest.ClampReturnsMin`. CTest can then run them in parallel and report each one. It starts one process per case, which is slow for suites with thousands of tests, and cases must not depend on each other.
+
 ---
 
 ## Using a custom test framework

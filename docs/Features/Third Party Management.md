@@ -527,5 +527,11 @@ gpEndThirdparty()
 | Mode | Behaviour |
 | --- | --- |
 | `AUTO` | SYSTEM first, then BINARY, then SOURCE. Uses the first that succeeds. |
-| `BINARY` | Only BINARY. Fatal error if no binary matches the current platform and compiler. SYSTEM declarations are still attempted first. |
-| `SOURCE` | Only SOURCE. Skips SYSTEM and BINARY entirely. |
+| `BINARY` | Only BINARY. Fatal error if no binary matches the current platform and compiler. |
+| `SOURCE` | Only SOURCE. |
+
+Apple frameworks and Windows SDK libraries exist only on the system, so every mode uses them.
+
+## Download cache
+
+Archives declared with a `HASH` are downloaded once and shared by every build directory. Git repositories and archives without a hash are downloaded for each build directory. Change the location with `GPBT_THIRDPARTY_CACHE_DIR`.

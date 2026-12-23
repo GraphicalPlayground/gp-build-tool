@@ -26,7 +26,7 @@ The `visibility` argument is one of `PUBLIC`, `PRIVATE`, `INTERNAL`, or `DYNAMIC
 | `PUBLIC` | Yes | Yes | Standard transitive dependency |
 | `PRIVATE` | Yes | No | Implementation detail, hidden from consumers |
 | `INTERNAL` | Yes (privately) | Yes (within the graph) | Cross-module visibility without public exposure |
-| `DYNAMIC` | No | No | Build-order only; loaded at runtime |
+| `DYNAMIC` | No (yes in monolithic builds) | No | Loaded at runtime, built with every executable that needs it |
 
 ### PUBLIC
 
@@ -68,7 +68,9 @@ gpEndModule()
 
 ### DYNAMIC
 
-`DYNAMIC` records a build-order dependency without generating any link flags. Use this for modules loaded at runtime via `dlopen()` or `LoadLibrary()`. The module is built before the dependent and the relationship is explicit in the dependency graph, but nothing is added to the link line.
+Use `DYNAMIC` for modules loaded at runtime via `dlopen()` or `LoadLibrary()`. The dependent is not linked against them, but building an executable, test, or benchmark also builds every runtime module it can reach, so it never loads an outdated library. Building only the module that declares the dependency does not.
+
+In [monolithic builds](../Features/Monolithic%20Build.md) there is nothing to load, so these modules are linked into the executable instead.
 
 ```cmake
 gpStartModule("rhi/base")
@@ -90,7 +92,11 @@ gpEndModule()
 
 GPBT uses the registered dependency graph to sort all targets before configuration. A target is always configured after all of its dependencies, regardless of the order in which `CMakeLists.txt` files were discovered during scanning.
 
-If a circular dependency is detected, GPBT reports a fatal error at configuration time and lists the cycle.
+If a circular dependency is detected, GPBT reports a fatal error at configuration time and lists the targets involved. `DYNAMIC` dependencies are the exception: a runtime module can link the module that loads it.
+
+## Unknown names
+
+A dependency that is not a registered target, an existing CMake target, or a library file name produces a warning, because CMake would pass it to the linker and hide the typo until link time. For a system library, declare a thirdparty package or write its full file name, such as `ws2_32.lib`.
 
 ## Duplicate detection
 

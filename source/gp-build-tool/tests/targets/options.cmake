@@ -216,3 +216,30 @@ gpbt_startTestSection("Options: gpAddLinkOption stores linker flags")
 
   gpbt_testResetBuildTool()
 gpbt_endTestSection()
+
+gpbt_startTestSection("Options: gpEnableFastMath is off by default")
+  gpbt_startBuildTool()
+  gpbt_startTarget("module" "precise" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_endTarget()
+  gpbt_startTarget("module" "fast" "${CMAKE_CURRENT_LIST_DIR}")
+  gpEnableFastMath()
+  gpbt_endTarget()
+
+  gpbt_testGetTargetProperty("precise" _targetEnableFastMath _precise)
+  gpbt_testGetTargetProperty("fast" _targetEnableFastMath _fast)
+  gpbt_assertFalse("${_precise}" "A module should not use fast math by default")
+  gpbt_assertTrue("${_fast}" "gpEnableFastMath should set _targetEnableFastMath to TRUE")
+
+  gpbt_testResetBuildTool()
+gpbt_endTestSection()
+
+gpbt_startTestSection("Options: the default alias uses underscores")
+  gpbt_startBuildTool()
+  gpbt_startTarget("module" "layer/my_mod" "${CMAKE_CURRENT_LIST_DIR}")
+  gpbt_endTarget()
+
+  gpbt_testGetTargetProperty("layer_my_mod" _targetAliases _aliases)
+  gpbt_assertEqual("${_aliases}" "gp::layer_my_mod" "'layer/my_mod' should be available as gp::layer_my_mod")
+
+  gpbt_testResetBuildTool()
+gpbt_endTestSection()

@@ -18,12 +18,12 @@ include(gp-build-tool/compilers/default)
 #   -Wall -Wextra -Werror + curated set  – diagnostics
 #   -fvisibility=hidden                  – default hidden ELF/Mach-O visibility
 #   -ffunction-sections -fdata-sections  – per-symbol sections
-#   -flto=thin                           – Shipping: ThinLTO (parallel, ~same quality as full)
-#   -fwhole-program-vtables              – Shipping: devirtualize across TU boundaries
+#   -flto=thin                           – Profile, Shipping: ThinLTO (parallel, ~same quality as full)
+#   -fwhole-program-vtables              – Profile, Shipping: devirtualize across TU boundaries
 #
 # Linker pairing
 #   All configs  : -fuse-ld=lld (required for ThinLTO and -fwhole-program-vtables)
-#   Shipping     : -Wl,--gc-sections -Wl,-O3 -Wl,--as-needed (ELF)
+#   Profile, Shipping : -Wl,--gc-sections -Wl,-O3 -Wl,--as-needed (ELF)
 #                  -Wl,-dead_strip (Mach-O / Apple)
 function(gpbt_applyCompileFlags)
   gpbt_checkInTargetDefinition("gpbt_applyBuildTypeFlags")
@@ -35,6 +35,8 @@ function(gpbt_applyCompileFlags)
   endif()
 
   gpbt_getScopedProperty(_targetEnableStrictWarnings enableStrictWarnings)
+  gpbt_getScopedProperty(_targetEnableFastMath enableFastMath)
+  gpbt_getLTOConfigs(ltoConfigs)
 
   gpbt_appendScopedProperty(_targetPrivateCompileOptions
     # Standard triad
@@ -99,28 +101,29 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Development>:-fno-omit-frame-pointer>"
     "$<$<CONFIG:Development>:-fstack-protector>"
 
-    # Profile
-    "$<$<CONFIG:Profile>:-O3>"
+    # Profile: the code generation of Shipping, plus what a profiler needs
     "$<$<CONFIG:Profile>:-g>"
     "$<$<CONFIG:Profile>:-fno-omit-frame-pointer>"
-    "$<$<CONFIG:Profile>:-fno-inline-functions>"
     # PGO instrumentation, wire via gpbt_getScopedProperty when a .profdata file is present:
     # "$<$<AND:$<CONFIG:Profile>,$<BOOL:${enablePGOInstrument}>>:-fprofile-instr-generate>"
 
+    # Profile and Shipping
+    "$<$<CONFIG:Profile,Shipping>:-O3>"
+    "$<$<CONFIG:${ltoConfigs}>:-flto=thin>"
+    "$<$<CONFIG:${ltoConfigs}>:-fwhole-program-vtables>"
+    "$<$<CONFIG:Profile,Shipping>:-fno-semantic-interposition>"
+    "$<$<CONFIG:Profile,Shipping>:-fmerge-all-constants>"
+    "$<$<CONFIG:Profile,Shipping>:-fno-stack-protector>"
+
     # Shipping
-    "$<$<CONFIG:Shipping>:-O3>"
-    "$<$<CONFIG:Shipping>:-ffast-math>"
     "$<$<CONFIG:Shipping>:-fomit-frame-pointer>"
-    "$<$<CONFIG:Shipping>:-flto=thin>"
-    "$<$<CONFIG:Shipping>:-fwhole-program-vtables>"
-    "$<$<CONFIG:Shipping>:-fvirtual-function-elimination>"
-    "$<$<CONFIG:Shipping>:-fno-semantic-interposition>"
-    "$<$<CONFIG:Shipping>:-fmerge-all-constants>"
-    "$<$<CONFIG:Shipping>:-fno-stack-protector>"
     "$<$<CONFIG:Shipping>:-fno-unwind-tables>"
     "$<$<CONFIG:Shipping>:-fno-asynchronous-unwind-tables>"
     # PGO use, wire via gpbt_getScopedProperty if a .profdata file is present:
     # "$<$<AND:$<CONFIG:Shipping>,$<BOOL:${enablePGOUse}>>:-fprofile-instr-use=${GP_PGO_PROFILE_PATH}>"
+
+    # Opt-in per module with gpEnableFastMath(), in every configuration so that results do not depend on it
+    "$<$<BOOL:${enableFastMath}>:-ffast-math>"
   )
 
   # Preprocessor definitions are routed through compile_definitions (not compile_options) so
@@ -139,42 +142,7 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Shipping>:GPBT_SHIPPING=1>"
   )
 
-  # Linker selection: force lld on non-Darwin targets (required for ThinLTO and
-  # -fwhole-program-vtables). This is a compiler-driver flag so it lives here,
-  # not in the linker file.
-  gpbt_appendScopedProperty(_targetPrivateLinkOptions
-    "$<$<NOT:$<PLATFORM_ID:Darwin>>:-fuse-ld=lld>"
-  )
-
   # Store the ThinLTO flag so the active linker file can append it to link options.
   # lld.cmake and ld64.cmake read _targetLTOFlag to complete the LTO setup.
-  gpbt_setScopedProperty(_targetLTOFlag "$<$<CONFIG:Shipping>:-flto=thin>")
-
-  # Sanitizers: excluded from Shipping (incompatible with ThinLTO, -ffast-math, -fomit-frame-pointer).
-  # MSan requires an instrumented libc, not available on Darwin/Apple platforms.
-  if(GPBT_SANITIZER_MEMORY AND APPLE)
-    gpbt_log(WARNING "GPBT_SANITIZER_MEMORY (MSan) is not supported on macOS (Darwin libc is not instrumented). This option will be ignored on this platform.")
-  endif()
-  if(GPBT_SANITIZER_ADDRESS)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=address>"
-      "$<$<NOT:$<CONFIG:Shipping>>:-fno-omit-frame-pointer>"
-    )
-  endif()
-  if(GPBT_SANITIZER_THREAD)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=thread>"
-    )
-  endif()
-  if(GPBT_SANITIZER_MEMORY)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<AND:$<NOT:$<CONFIG:Shipping>>,$<NOT:$<PLATFORM_ID:Darwin>>>:-fsanitize=memory>"
-      "$<$<AND:$<NOT:$<CONFIG:Shipping>>,$<NOT:$<PLATFORM_ID:Darwin>>>:-fno-omit-frame-pointer>"
-    )
-  endif()
-  if(GPBT_SANITIZER_UNDEFINED_BEHAVIOR)
-    gpbt_appendScopedProperty(_targetPrivateCompileOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=undefined>"
-    )
-  endif()
+  gpbt_setScopedProperty(_targetLTOFlag "$<$<CONFIG:${ltoConfigs}>:-flto=thin>")
 endfunction()

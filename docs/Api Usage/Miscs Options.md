@@ -61,6 +61,24 @@ gpEndModule()
 Use `gpDisableStrictWarnings()` only as a short-term measure. The long-term goal should be to fix the warnings and re-enable strict mode.
 :::
 
+## Fast maths
+
+```cmake
+gpEnableFastMath()
+```
+
+Compiles the current module with `-ffast-math`, or `/fp:fast` on Windows. It is off by default and applies in every configuration, so results do not change between `Development` and `Shipping`.
+
+```cmake
+gpStartModule("renderer/particles")
+  gpEnableFastMath()
+gpEndModule()
+```
+
+:::warning
+The compiler can then assume that NaN and infinity never occur, and remove the checks for them. Results also differ slightly between compilers, so do not use it for physics or networking that must be deterministic. Inline functions in public headers follow the setting of the module that includes them.
+:::
+
 ## Static and shared linking
 
 By default, the linking mode of each module follows the `GPBT_IS_MONOLITHIC` setting. You can override this per-target:
@@ -109,13 +127,21 @@ gpEndModule()
 
 See [Unit Tests](../Features/Unit%20Tests.md) for a quick start and [Testing](../Testing.md) for the full reference.
 
-## Benchmark and example infrastructure
-
-Not yet implemented. These macros record intent but don't generate targets:
+## Enable benchmarks
 
 ```cmake
-gpEnableBenchmarks()  # Module has a benchmarks/ subdirectory
-gpEnableExamples()    # Module has an examples/ subdirectory
+gpEnableBenchmarks()
+gpEnableBenchmarks(FRAMEWORK <GOOGLEBENCHMARK|CUSTOM> WHITEBOX DEPENDENCIES <target>...)
 ```
 
-See [Benchmarks](../Features/Benchmarks.md) for the planned behaviour.
+Generates a benchmark executable from the target's `benchmarks/` subdirectory, compiled with the module's own flags. Nothing is generated while `GPBT_BENCHMARK_FRAMEWORK` is `NONE`, which is the default.
+
+See [Benchmarks](../Features/Benchmarks.md) for the options and the full workflow.
+
+## Example infrastructure
+
+Not yet implemented. This macro records intent but doesn't generate targets:
+
+```cmake
+gpEnableExamples()    # Module has an examples/ subdirectory
+```

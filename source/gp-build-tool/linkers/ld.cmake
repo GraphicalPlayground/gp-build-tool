@@ -12,9 +12,9 @@ include(gp-build-tool/linkers/default)
 #
 # Flag contract
 #   --gc-sections          – prune unreferenced code/data sections (all configs)
-#   -O3                    – link-time optimization level (Shipping)
-#   --as-needed            – only pull in libraries with unresolved references (Shipping)
-#   <LTO flag>             – mirrors the -flto=auto compile flag set by gcc.cmake (Shipping)
+#   -O3                    – link-time optimization level (Profile, Shipping)
+#   --as-needed            – only pull in libraries with unresolved references (Profile, Shipping)
+#   <LTO flag>             – mirrors the -flto=auto compile flag set by gcc.cmake (Profile, Shipping)
 function(gpbt_applyLinkerFlags)
   gpbt_checkInTargetDefinition("gpbt_applyLinkerFlags")
   gpbt_runOnlyDuringPhase("CONFIGURATION")
@@ -25,28 +25,10 @@ function(gpbt_applyLinkerFlags)
     # All configurations: prune dead code sections (pairs with -ffunction/data-sections)
     "-Wl,--gc-sections"
 
-    # Shipping: link-time optimization and symbol pruning
-    "$<$<CONFIG:Shipping>:-Wl,-O3>"
-    "$<$<CONFIG:Shipping>:-Wl,--as-needed>"
+    # Profile, Shipping: link-time optimization and symbol pruning
+    "$<$<CONFIG:Profile,Shipping>:-Wl,-O3>"
+    "$<$<CONFIG:Profile,Shipping>:-Wl,--as-needed>"
     # Pass the LTO flag at link time to activate the LTO plugin (set by compiler file).
-    "$<$<AND:$<CONFIG:Shipping>,$<BOOL:${ltoFlag}>>:${ltoFlag}>"
+    "${ltoFlag}"
   )
-
-  # Sanitizer runtimes: pass -fsanitize=... at link time so gcc resolves the correct
-  # runtime library (-lasan, -ltsan, -lubsan). MSan is not supported with GCC/GNU ld.
-  if(GPBT_SANITIZER_ADDRESS)
-    gpbt_appendScopedProperty(_targetPrivateLinkOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=address>"
-    )
-  endif()
-  if(GPBT_SANITIZER_THREAD)
-    gpbt_appendScopedProperty(_targetPrivateLinkOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=thread>"
-    )
-  endif()
-  if(GPBT_SANITIZER_UNDEFINED_BEHAVIOR)
-    gpbt_appendScopedProperty(_targetPrivateLinkOptions
-      "$<$<NOT:$<CONFIG:Shipping>>:-fsanitize=undefined>"
-    )
-  endif()
 endfunction()

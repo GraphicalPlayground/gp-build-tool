@@ -8,19 +8,50 @@ on:
 
 jobs:
   build-examples:
+    name: ${{ matrix.name }} (${{ matrix.build-type }})
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        name: [linux-gcc, linux-clang, windows-msvc]
+        build-type: [Development, Shipping]
+        include:
+          - { name: linux-gcc, os: ubuntu-latest }
+          - { name: linux-clang, os: ubuntu-latest, cc: clang-18, cxx: clang++-18 }
+          - { name: windows-msvc, os: windows-latest }
+          # Every binary of the build must be instrumented, tests included.
+          - { name: linux-gcc-asan, os: ubuntu-latest, build-type: Debug, args: -DGPBT_SANITIZER_ADDRESS=ON }
+          - { name: linux-gcc-monolithic, os: ubuntu-latest, build-type: Shipping, args: -DGPBT_IS_MONOLITHIC=ON }
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
 
-      - name: Configure GPBT examples
-        run: |
-          cmake -S . -B build -DGPBT_RUNNING_IN_CI=TRUE -DGPBT_LOG_VERBOSE_ENABLED=TRUE -DGPBT_DUMP_TARGETS_PROPERTIES=TRUE
+      - name: Install Clang tools
+        if: matrix.cc == 'clang-18'
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 libc++-18-dev libc++abi-18-dev libunwind-18-dev
 
-      - name: Build GPBT examples
+      - name: Configure
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
         run: |
-          cmake --build build
+          # An empty CC is not the same as an unset one for CMake.
+          if [ -z "$CC" ]; then unset CC CXX; fi
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} \
+            -DCMAKE_INSTALL_PREFIX="$PWD/install" \
+            -DGPBT_RUNNING_IN_CI=TRUE \
+            -DGPBT_LOG_VERBOSE_ENABLED=TRUE \
+            -DGPBT_DUMP_TARGETS_PROPERTIES=TRUE \
+            ${{ matrix.args }}
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build-type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build-type }} --output-on-failure --no-tests=error
+
+      - name: Install
+        run: cmake --install build --config ${{ matrix.build-type }}

@@ -20,7 +20,7 @@ This macro applies the standard Graphical Playground project settings:
 
 - Enforces C++23 with no compiler extensions (`CMAKE_CXX_EXTENSIONS OFF`)
 - Sets output directories to `binaries/bin` and `binaries/lib` under the source root
-- Creates per-configuration subdirectories (`binaries/bin/Debug`, `binaries/bin/Shipping`, and so on)
+- Creates per-configuration subdirectories (`binaries/bin/Debug`, `binaries/bin/Shipping`, and so on) with multi-configuration generators, or when `GPBT_PER_CONFIG_OUTPUT_DIRECTORIES` is `ON`
 - Enables Position-Independent Code (PIC) for all targets
 
 Call this macro once, before `gpStartBuildTool()`, from the root `CMakeLists.txt`.
@@ -75,6 +75,13 @@ gpEndBuildTool()
 
 ## What gets installed
 
-At the end of `gpEndBuildTool()`, all configured targets are registered to the CMake install export set named by `GPBT_INSTALL_EXPORT_NAME` (default: `GPTargets`). Downstream projects can then consume the engine via `find_package()`.
+At the end of `gpEndBuildTool()`, all configured targets are registered to the CMake install export set named by `GPBT_INSTALL_EXPORT_NAME` (default: `GPTargets`). Downstream projects can then consume the engine via `find_package()`:
 
-The export file is installed to `lib/cmake/${GPBT_INSTALL_EXPORT_NAME}/` relative to the install prefix.
+```cmake
+find_package(GPTargets REQUIRED)
+target_link_libraries(game PRIVATE gp::core gp::rhi_base)
+```
+
+Installed targets have the same names as the aliases in the build. On Linux and macOS, installed binaries look for shared libraries in `../lib`. Thirdparty packages are not installed with the engine.
+
+The package files are installed to `lib/cmake/${GPBT_INSTALL_EXPORT_NAME}/` relative to the install prefix.

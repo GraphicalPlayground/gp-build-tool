@@ -31,12 +31,13 @@ function(gpbt_addSourceDirectory)
   gpbt_runOnlyDuringPhase("REGISTRATION")
 
   gpbt_getScopedProperty(_targetLocation targetLocation)
+  gpbt_getGlobArguments(globArguments)
   foreach(directory IN LISTS ARGN)
     if(NOT IS_ABSOLUTE "${directory}")
       set(directory "${targetLocation}/${directory}")
     endif()
     get_filename_component(directory "${directory}" ABSOLUTE)
-    file(GLOB_RECURSE sourceFiles
+    file(GLOB_RECURSE sourceFiles ${globArguments}
       "${directory}/*.cpp" "${directory}/*.c"
       "${directory}/*.cxx" "${directory}/*.cc")
     foreach(sourceFile IN LISTS sourceFiles)
@@ -52,11 +53,12 @@ function(gpbt_addSourcePattern)
   gpbt_runOnlyDuringPhase("REGISTRATION")
 
   gpbt_getScopedProperty(_targetLocation targetLocation)
+  gpbt_getGlobArguments(globArguments)
   foreach(pattern IN LISTS ARGN)
     if(NOT IS_ABSOLUTE "${pattern}" AND NOT "${pattern}" MATCHES "^\\*")
       set(pattern "${targetLocation}/${pattern}")
     endif()
-    file(GLOB_RECURSE sourceFiles ${pattern})
+    file(GLOB_RECURSE sourceFiles ${globArguments} ${pattern})
     foreach(sourceFile IN LISTS sourceFiles)
       gpbt_appendScopedProperty(_targetSources "${sourceFile}")
     endforeach()

@@ -290,27 +290,22 @@ function(gpbt_createTargetFromBinaryLayout cleanName extractedDir)
   add_library(gp_thirdparty_${cleanName} INTERFACE)
 
   if(IS_DIRECTORY "${_includeDir}")
-    target_include_directories(gp_thirdparty_${cleanName} INTERFACE "${_includeDir}")
+    target_include_directories(gp_thirdparty_${cleanName} SYSTEM INTERFACE "${_includeDir}")
   endif()
 
   if(_debugLibs OR _releaseLibs)
     # Separate debug / non-debug sets available: use config-specific linking.
     # Debug config uses debug libs; Development / Profile / Shipping use release libs.
     # If one side is empty, fall through to the generic list as a safety net.
-    if(_debugLibs)
-      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE
-        $<$<CONFIG:Debug>:${_debugLibs}>
-      )
+    if(NOT _releaseLibs)
+      set(_releaseLibs ${_genericLibs})
     endif()
-    if(_releaseLibs)
-      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE
-        $<$<NOT:$<CONFIG:Debug>>:${_releaseLibs}>
-      )
-    elseif(_genericLibs)
-      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE
-        $<$<NOT:$<CONFIG:Debug>>:${_genericLibs}>
-      )
-    endif()
+    foreach(_lib IN LISTS _debugLibs)
+      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE "$<$<CONFIG:Debug>:${_lib}>")
+    endforeach()
+    foreach(_lib IN LISTS _releaseLibs)
+      target_link_libraries(gp_thirdparty_${cleanName} INTERFACE "$<$<NOT:$<CONFIG:Debug>>:${_lib}>")
+    endforeach()
   elseif(_genericLibs)
     target_link_libraries(gp_thirdparty_${cleanName} INTERFACE ${_genericLibs})
   endif()
@@ -431,6 +426,30 @@ function(gpbt_createTargetFromBinaryLayout cleanName extractedDir)
   add_library(gp::thirdparty::${cleanName} ALIAS gp_thirdparty_${cleanName})
 endfunction()
 
+# Internal helper: get the FetchContent arguments that download an archive through the shared cache.
+# An archive without a hash is not cached: CMake could not tell a valid download from a truncated one.
+function(gpbt_getThirdpartyDownloadArguments cleanName hash outArguments)
+  set(_arguments "")
+  if(hash)
+    list(APPEND _arguments URL_HASH "${hash}")
+    if(GPBT_THIRDPARTY_CACHE_DIR)
+      # The hash is part of the path because archives of different versions can share a file name.
+      string(REGEX REPLACE "^.*=" "" _digest "${hash}")
+      string(SUBSTRING "${_digest}" 0 16 _digest)
+      list(APPEND _arguments DOWNLOAD_DIR "${GPBT_THIRDPARTY_CACHE_DIR}/${cleanName}/${_digest}")
+    endif()
+  endif()
+  set(${outArguments} "${_arguments}" PARENT_SCOPE)
+endfunction()
+
+# Internal helper: keep other build directories out of a package's cache directory until the calling function returns.
+# Two configure steps running at the same time would otherwise delete or read each other's partial downloads.
+macro(gpbt_lockThirdpartyCache cleanName hash)
+  if(GPBT_THIRDPARTY_CACHE_DIR AND NOT "${hash}" STREQUAL "")
+    file(LOCK "${GPBT_THIRDPARTY_CACHE_DIR}/${cleanName}" DIRECTORY GUARD FUNCTION TIMEOUT 600)
+  endif()
+endmacro()
+
 # Internal: resolve a package via its SYSTEM declaration.
 # Sets outResolved to TRUE in PARENT_SCOPE if a target was created.
 function(gpbt_resolveSystemPackage cleanName packageName outResolved)
@@ -444,7 +463,10 @@ function(gpbt_resolveSystemPackage cleanName packageName outResolved)
   gpbt_popScope()
 
   if(_sysMode STREQUAL "FIND_PACKAGE")
-    find_package(${_findName} ${_findComponents} QUIET)
+    if(_findComponents)
+      list(PREPEND _findComponents COMPONENTS)
+    endif()
+    find_package(${_findName} QUIET ${_findComponents})
     if(${_findName}_FOUND)
       if(NOT _findTarget)
         set(_findTarget "${_findName}::${_findName}")
@@ -501,17 +523,15 @@ function(gpbt_resolveBinaryPackage cleanName packageName binaryIndex outResolved
   set(_fcName "gp_thirdparty_${cleanName}_binary")
   string(TOLOWER "${_fcName}" _fcNameLower)
 
-  set(_hashArg "")
-  if(_hash)
-    set(_hashArg URL_HASH "${_hash}")
-  endif()
+  gpbt_getThirdpartyDownloadArguments("${cleanName}" "${_hash}" _downloadArgs)
+  gpbt_lockThirdpartyCache("${cleanName}" "${_hash}")
 
   FetchContent_Declare(
     ${_fcName}
     URL "${_url}"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SYSTEM
-    ${_hashArg}
+    ${_downloadArgs}
   )
   FetchContent_GetProperties(${_fcName})
   if(NOT ${_fcNameLower}_POPULATED)
@@ -624,17 +644,15 @@ function(gpbt_resolveSourcePackage cleanName packageName outResolved)
       ${_patchArg}
     )
   else()
-    set(_hashArg "")
-    if(_hash)
-      set(_hashArg URL_HASH "${_hash}")
-    endif()
+    gpbt_getThirdpartyDownloadArguments("${cleanName}" "${_hash}" _downloadArgs)
+    gpbt_lockThirdpartyCache("${cleanName}" "${_hash}")
 
     FetchContent_Declare(
       ${_fcName}
       URL "${_url}"
       DOWNLOAD_EXTRACT_TIMESTAMP TRUE
       SYSTEM
-      ${_hashArg}
+      ${_downloadArgs}
       ${_patchArg}
     )
   endif()
@@ -831,8 +849,8 @@ function(gpbt_resolveThirdpartyPackages)
       set(_mode "AUTO")
     endif()
 
-    # SYSTEM (always attempted first unless mode is SOURCE)
-    if(_sysMode AND NOT (_mode STREQUAL "SOURCE"))
+    # SYSTEM. Frameworks and SDK libraries have no binary or source alternative, so every mode uses them.
+    if(_sysMode AND (_mode STREQUAL "AUTO" OR NOT _sysMode STREQUAL "FIND_PACKAGE"))
       gpbt_resolveSystemPackage("${_cleanName}" "${_name}" _resolved)
       if(_resolved)
         continue()

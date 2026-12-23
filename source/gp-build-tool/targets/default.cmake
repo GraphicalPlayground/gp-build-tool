@@ -110,9 +110,6 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
   # Use the pre-computed clean name passed by gpbt_startTarget (avoids recomputing).
   set(cleanTargetName "${inCleanTargetName}")
 
-  # Generate the alias name
-  string(REPLACE "_" "::" defaultAliasName "${cleanTargetName}")
-
   # Generate the output name
   gpbt_convertCase("kebab-case" "${cleanTargetName}" targetOutputName)
 
@@ -145,7 +142,7 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetType "${inTargetType}"
     _targetOutputName "gp-${targetOutputName}"
     _targetExportName "gp_${cleanTargetName}"
-    _targetAliases "gp::${defaultAliasName}"
+    _targetAliases "gp::${cleanTargetName}"
     _targetLocation "${inTargetLocation}"
     _targetCustomFolder ""
 
@@ -182,9 +179,13 @@ function(gpbt_setupTargetProperties inTargetType inTargetName inTargetLocation i
     _targetTestsWhitebox FALSE
     _targetTestDependencies ""
     _targetEnableBenchmarks FALSE
+    _targetBenchmarkFramework ""
+    _targetBenchmarksWhitebox FALSE
+    _targetBenchmarkDependencies ""
     _targetEnableExamples FALSE
     _targetEnableISPC FALSE
     _targetEnableStrictWarnings TRUE
+    _targetEnableFastMath FALSE
     _targetEnableUnityBuild FALSE
     _targetIsBuildShared TRUE
 
@@ -297,6 +298,12 @@ function(gpbt_endTarget)
   gpbt_getScopedProperty(_targetCleanName   targetCleanName)
   if(targetEnableTests)
     gpbt_generateTestTarget("${targetCleanName}")
+  endif()
+
+  # Generate a companion benchmark executable if the target opted in via gpEnableBenchmarks().
+  gpbt_getScopedProperty(_targetEnableBenchmarks targetEnableBenchmarks)
+  if(targetEnableBenchmarks)
+    gpbt_generateBenchmarkTarget("${targetCleanName}")
   endif()
 
   gpbt_popScope()

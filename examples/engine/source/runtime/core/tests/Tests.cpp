@@ -14,6 +14,7 @@
 //   ctest --test-dir build --output-on-failure
 
 #include <gtest/gtest.h>
+#include <Public.hpp>
 
 // ---------------------------------------------------------------------------
 // Placeholder suite, replace with real tests against <Public.hpp>.
@@ -33,4 +34,10 @@ TEST(RuntimeCoreTest, StringNonEmpty) {
     const char* name = "gp-runtime-core";
     EXPECT_STRNE(name, "");
     EXPECT_EQ(std::string(name).find("gp"), 0u);
+}
+
+TEST(RuntimeCoreTest, ClampStaysInRange) {
+    EXPECT_EQ(gp::core::clamp(5, 10, 20), 10);
+    EXPECT_EQ(gp::core::clamp(25, 10, 20), 20);
+    EXPECT_EQ(gp::core::clamp(15, 10, 20), 15);
 }

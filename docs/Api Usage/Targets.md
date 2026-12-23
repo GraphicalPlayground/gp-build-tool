@@ -76,6 +76,34 @@ The `/` is converted to an internal clean name. The resulting CMake targets and 
 | `rhi/base` | `gp::rhi_base` |
 | `rhi/d3d12` | `gp::rhi_d3d12` |
 
+## Exported symbols
+
+Mark what a shared module exports with an API macro. GPBT defines `GP_<NAME>_EXPORTS` while it compiles the module:
+
+```cpp
+#if GP_IS_MONOLITHIC
+    #define GP_CORE_API
+#elif defined(_WIN32)
+    #if defined(GP_CORE_EXPORTS)
+        #define GP_CORE_API __declspec(dllexport)
+    #else
+        #define GP_CORE_API __declspec(dllimport)
+    #endif
+#else
+    #define GP_CORE_API __attribute__((visibility("default")))
+#endif
+```
+
+On Linux and macOS, unmarked symbols are always hidden. On Windows they are exported too by default, which hides missing macros. Set `GPBT_WINDOWS_EXPORT_ALL_SYMBOLS=OFF` to export only marked symbols there as well.
+
+:::warning
+Before you turn it off, check that each executable, tests included, defines the same `operator new` and `operator delete` as the modules it links. Automatic export can provide them by accident, and without it memory is allocated and freed by different allocators.
+:::
+
+With the option off, a module that exports nothing has no import library, so other modules cannot link it. Mark at least one symbol, or make it static with `gpSetStatic()`.
+
+## Output names
+
 The output binary name follows a kebab-case convention: `gp-rhi-d3d12`.
 
 ## Target location
