@@ -100,7 +100,7 @@ LTO is applied in the `Profile` and `Shipping` configurations. `Profile` builds 
 
 - **Clang**: Thin LTO (`-flto=thin`). Faster link times than full LTO with most of the optimisation benefit.
 - **GCC**: Full LTO (`-flto=auto`). More aggressive, slower to link.
-- **MSVC**: Whole Program Optimisation (`/GL` compile, `/LTCG` link).
+- **MSVC**: Whole Program Optimisation (`/GL` compile, `/LTCG` link). Shared modules are built without it while `GPBT_WINDOWS_EXPORT_ALL_SYMBOLS` is `ON`, because CMake cannot list the symbols of `/GL` object files.
 
 The LTO compile flag is passed to the linker via an internal property so the linker policy file always matches the compile-time setting.
 

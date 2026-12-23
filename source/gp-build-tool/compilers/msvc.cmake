@@ -33,6 +33,14 @@ function(gpbt_applyCompileFlags)
   gpbt_getScopedProperty(_targetEnableFastMath enableFastMath)
   gpbt_getLTOConfigs(ltoConfigs)
 
+  # CMake cannot read the symbols of /GL object files, which it needs to export them all.
+  gpbt_getScopedProperty(_targetType targetType)
+  gpbt_getScopedProperty(_targetIsBuildShared isBuildShared)
+  set(enableWPO TRUE)
+  if(GPBT_WINDOWS_EXPORT_ALL_SYMBOLS AND isBuildShared AND targetType STREQUAL "module")
+    set(enableWPO FALSE)
+  endif()
+
   gpbt_appendScopedProperty(_targetPrivateCompileOptions
     # Core strict-warning triad
     "$<$<BOOL:${enableStrictWarnings}>:/W4>"
@@ -109,7 +117,7 @@ function(gpbt_applyCompileFlags)
     "$<$<CONFIG:Profile,Shipping>:/Ob3>"  # Aggressive inlining beyond /O2 (MSVC 2019 16.4+)
     "$<$<CONFIG:Profile,Shipping>:/Oi>"
     "$<$<CONFIG:Profile,Shipping>:/Ot>"
-    "$<$<CONFIG:${ltoConfigs}>:/GL>"      # Whole-Program Optimization (WPO), requires /LTCG at link
+    "$<$<AND:$<BOOL:${enableWPO}>,$<CONFIG:${ltoConfigs}>>:/GL>"      # Whole-Program Optimization (WPO), requires /LTCG at link
     "$<$<CONFIG:Profile,Shipping>:/Gw>"   # Package globals as individual COMDATs (enables /OPT:REF on data)
     "$<$<CONFIG:Profile,Shipping>:/GS->"  # Disable stack canary on hot paths
     "$<$<CONFIG:Profile,Shipping>:/MD>"
